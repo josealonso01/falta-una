@@ -20,7 +20,15 @@ try {
   const schema = await readFile(new URL('schema.sql', carpeta), 'utf8');
   const seed = await readFile(new URL('seed.sql', carpeta), 'utf8');
 
-  await pool.query(schema);
+  // schema.sql refuses to delete a database that has accounts (its safety lock).
+  // Here deleting is exactly what we want: we unlock it on this one connection.
+  const cliente = await pool.connect();
+  try {
+    await cliente.query("SET falta_una.permitir_borrar = 'si'");
+    await cliente.query(schema);
+  } finally {
+    cliente.release();
+  }
   await pool.query(seed);
 
   // SQL can't compute scrypt, so seed.sql leaves a placeholder and we fill it here.

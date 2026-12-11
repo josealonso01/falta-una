@@ -1,6 +1,31 @@
 -- Database structure for Falta una.
 -- Running this file DELETES all tables and creates them again, empty.
 -- Use it through `npm run db:reset` (which also loads the test data).
+--
+-- To ADD something to a database that already has data (like Neon, online), DON'T use
+-- this file: run the right one from backend/db/migraciones/ instead.
+
+-- Everything inside one transaction: if anything fails, nothing at all changes
+-- (COMMIT at the end of the file).
+BEGIN;
+
+-- Safety lock: refuse to run on a database that already has accounts, so pasting this
+-- file in Neon's SQL Editor by mistake can't delete real players' data.
+-- `npm run db:reset` unlocks it on purpose (falta_una.permitir_borrar, see reset.js).
+DO $$
+DECLARE
+  hay_cuentas BOOLEAN;
+BEGIN
+  IF to_regclass('public.usuarias') IS NOT NULL
+     AND coalesce(current_setting('falta_una.permitir_borrar', true), '') <> 'si' THEN
+    -- EXECUTE: the query is only read here, so a fresh database without the table works
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM usuarias)' INTO hay_cuentas;
+    IF hay_cuentas THEN
+      RAISE EXCEPTION 'schema.sql NO se ejecutó: esta base ya tiene cuentas y las borraría. Para agregar algo, usá un archivo de backend/db/migraciones.';
+    END IF;
+  END IF;
+END
+$$;
 
 -- The whole app works in Tandil time (see backend/zonaHoraria.js). Saving it in the
 -- settings of the database user the app connects with (CURRENT_USER) makes EVERY new
@@ -113,3 +138,5 @@ SELECT
 FROM resultados r
 LEFT JOIN inscripciones i
   ON i.partido_id = r.partido_id AND i.usuaria_id = r.cargado_por;
+
+COMMIT;
