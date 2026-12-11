@@ -17,11 +17,12 @@ export default function App() {
       {/* Public: anyone can see them */}
       <Route path="/login" element={<Login />} />
       <Route path="/registro" element={<Registro />} />
+      {/* A shared match link opens for anyone (Detalle adapts to visitors) */}
+      <Route path="/partidos/:id" element={<Detalle />} />
 
       {/* Private: the routes inside only show if there's a session */}
       <Route element={<RutaPrivada />}>
         <Route path="/" element={<Inicio />} />
-        <Route path="/partidos/:id" element={<Detalle />} />
         <Route path="/partidos/:id/resultado" element={<CargarResultado />} />
         <Route path="/crear" element={<Crear />} />
         <Route path="/perfil" element={<Perfil />} />

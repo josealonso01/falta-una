@@ -63,6 +63,17 @@ export function formatearJugado(fechaIso) {
   return capitalizar(texto);
 }
 
+// For shared messages: "Sáb 13 dic · 19:30". Always the real date (never "Hoy"),
+// because the message can be read on another day.
+export function formatearFechaCompartir(fechaIso) {
+  const fecha = new Date(fechaIso);
+  const texto = fecha
+    .toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(',', '')
+    .replace('.', '');
+  return `${capitalizar(texto)} · ${formatearHora(fechaIso)}`;
+}
+
 // For the detail screen: "Hoy, vie 11" / "Mañana, sáb 12" / "Dom 13"
 export function formatearDia(fechaIso) {
   const fecha = new Date(fechaIso);

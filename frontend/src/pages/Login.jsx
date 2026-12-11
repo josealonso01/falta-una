@@ -92,7 +92,7 @@ export default function Login() {
 
       <p className="acceso-pie">
         ¿Todavía no tenés cuenta?{' '}
-        <Link to="/registro" className="link">
+        <Link to="/registro" state={location.state} className="link">
           Creá una
         </Link>
       </p>

@@ -148,6 +148,17 @@ app.post('/api/logout', async (req, res) => {
 // ---------- From here on, every /api route needs a session ----------
 // Express runs middlewares in order: requests to the routes above never get here.
 // For the ones below, requiereSesion checks the cookie and sets req.usuariaId.
+// Public too: a shared match link opens for anyone, with or without an account.
+// It only reads (joining still needs a session). partidoDeLaRuta is defined further
+// down: JavaScript "hoists" function declarations, so it can be used here.
+app.get('/api/partidos/:id', async (req, res) => {
+  const partido = await partidoDeLaRuta(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  res.json(partido);
+});
+
 app.use('/api', requiereSesion);
 
 // ---------- Reading matches from PostgreSQL ----------
@@ -264,14 +275,6 @@ async function partidoDeLaRuta(req) {
   const [partido] = await buscarPartidos('p.id = $1', [id]);
   return partido;
 }
-
-app.get('/api/partidos/:id', async (req, res) => {
-  const partido = await partidoDeLaRuta(req);
-  if (!partido) {
-    return res.status(404).json({ error: 'Partido no encontrado' });
-  }
-  res.json(partido);
-});
 
 // ---------- Create a match ----------
 

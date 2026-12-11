@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useSesion } from '../sesion.js';
 
 const CATEGORIAS = ['8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
@@ -13,6 +13,9 @@ const MIN_CONTRASENA = 8;
 export default function Registro() {
   const { usuaria, entrar } = useSesion();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Where to go after signing up: the match she came from (shared link), or Inicio
+  const destino = location.state?.desde ?? '/';
 
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
@@ -23,7 +26,7 @@ export default function Registro() {
   const [error, setError] = useState(null);
 
   if (usuaria) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destino} replace />;
   }
 
   async function crearCuenta(evento) {
@@ -54,7 +57,7 @@ export default function Registro() {
       }
       // Signing up also logs her in (the backend already set the cookie)
       entrar(data);
-      navigate('/', { replace: true });
+      navigate(destino, { replace: true });
     } catch {
       setError('No se pudo conectar con el servidor');
     } finally {
@@ -65,7 +68,7 @@ export default function Registro() {
   return (
     <main className="app acceso">
       <header className="header-pantalla">
-        <Link to="/login" className="boton-redondo" aria-label="Volver">
+        <Link to="/login" state={location.state} className="boton-redondo" aria-label="Volver">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 6l-6 6 6 6" />
           </svg>
@@ -164,7 +167,7 @@ export default function Registro() {
 
       <p className="acceso-pie">
         ¿Ya tenés cuenta?{' '}
-        <Link to="/login" className="link">
+        <Link to="/login" state={location.state} className="link">
           Iniciá sesión
         </Link>
       </p>

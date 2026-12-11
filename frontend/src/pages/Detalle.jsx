@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import Marcador from '../components/Marcador.jsx';
 import { useSesion } from '../sesion.js';
-import { formatearDia, formatearHora } from '../fechas.js';
+import { formatearDia, formatearHora, formatearFechaCompartir } from '../fechas.js';
 
 const API = '/api/partidos';
 
@@ -25,13 +25,16 @@ function textoLugarLibre(posicionBuscada) {
 
 export default function Detalle() {
   const { id } = useParams();
-  const { usuaria } = useSesion();
+  // usuaria is null for a visitor without an account (shared link): she can see the
+  // match, and the main button takes her to create an account
+  const { usuaria, cargando: cargandoSesion } = useSesion();
   const navigate = useNavigate();
   const [partido, setPartido] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [errorAccion, setErrorAccion] = useState(null);
+  const [avisoCompartir, setAvisoCompartir] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/${id}`)
@@ -52,7 +55,7 @@ export default function Detalle() {
 
   const faltan = partido ? 4 - partido.jugadoras.length : 0;
   // "yo" is my spot in this match, or undefined if I'm not in it
-  const yo = partido?.jugadoras.find((j) => j.id === usuaria.id);
+  const yo = usuaria ? partido?.jugadoras.find((j) => j.id === usuaria.id) : undefined;
   const soyOrganizadora = yo?.organiza === true;
   const cancelado = partido?.estado === 'cancelado';
   // The backend tells us if the start time already passed (it doesn't depend on the phone's clock)
@@ -113,11 +116,44 @@ export default function Detalle() {
     navigate(`/partidos/${id}/resultado`);
   }
 
+  // Visitor: to the sign-up screen, remembering this match to come back after
+  function irARegistro() {
+    navigate('/registro', { state: { desde: `/partidos/${id}` } });
+  }
+
+  // On a phone, navigator.share opens the phone's own share menu (WhatsApp, etc.).
+  // Computers often don't have it: there we copy the message to the clipboard.
+  async function compartir() {
+    const titulo = `${faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`} para pádel · ${partido.categoria}`;
+    const texto = `${titulo}\n${partido.club} · ${formatearFechaCompartir(partido.fecha)}`;
+    const url = `${window.location.origin}/partidos/${id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: titulo, text: texto, url });
+      } catch {
+        // She closed the menu without sharing: nothing to do
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${texto}\n${url}`);
+      setAvisoCompartir('Link copiado');
+    } catch {
+      setAvisoCompartir('No se pudo copiar el link');
+    }
+    setTimeout(() => setAvisoCompartir(null), 2500);
+  }
+
   // The big button on the right. botonExtra (optional) goes on the left, in place of
   // "Compartir": we use it when there are two things to choose from (confirm or correct).
   let botonPrincipal;
   let botonExtra = null;
-  if (empezo) {
+  if (!usuaria) {
+    // Visitor (shared link): no actions here, only an invitation to sign up
+    if (empezo) botonPrincipal = { texto: 'Partido jugado', accion: null };
+    else if (faltan === 0) botonPrincipal = { texto: 'Partido completo', accion: null };
+    else botonPrincipal = { texto: 'Creá tu cuenta para sumarte', accion: irARegistro };
+  } else if (empezo) {
     // Nobody can join, leave or cancel anymore: what's left is the result
     if (!puedoCargarResultado) {
       botonPrincipal = { texto: 'Partido jugado', accion: null };
@@ -223,10 +259,10 @@ export default function Detalle() {
             </h2>
             <div className="jugadoras">
               {partido.jugadoras.map((j) => (
-                <div key={j.id} className={j.id === usuaria.id ? 'jugadora vos' : 'jugadora'}>
+                <div key={j.id} className={j.id === usuaria?.id ? 'jugadora vos' : 'jugadora'}>
                   <Avatar nombre={j.nombre} destacada={j.organiza} />
                   <div>
-                    <strong>{j.id === usuaria.id ? 'Vos' : j.nombre}</strong>
+                    <strong>{j.id === usuaria?.id ? 'Vos' : j.nombre}</strong>
                     <span>
                       {POSICIONES[j.posicion]}
                       {j.organiza && ' · organiza'}
@@ -259,12 +295,18 @@ export default function Detalle() {
         </div>
       )}
 
-      {partido && !cancelado && (
+      {/* Wait until we know if there's a session, so the buttons don't jump */}
+      {partido && !cancelado && !cargandoSesion && (
         <div className="barra-acciones">
           <div className="barra-acciones-contenido columna">
             {errorAccion && (
               <p className="error-form" role="alert">
                 {errorAccion}
+              </p>
+            )}
+            {avisoCompartir && (
+              <p className="ok-form" role="status">
+                {avisoCompartir}
               </p>
             )}
             <div className="fila-acciones">
@@ -278,7 +320,12 @@ export default function Detalle() {
                   {botonExtra.texto}
                 </button>
               ) : (
-                <button type="button" className="boton-compartir" aria-label="Compartir partido">
+                <button
+                  type="button"
+                  className="boton-compartir"
+                  aria-label="Compartir partido"
+                  onClick={compartir}
+                >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="18" cy="5" r="3" />
                     <circle cx="6" cy="12" r="3" />
