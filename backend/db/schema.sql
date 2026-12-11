@@ -2,7 +2,8 @@
 -- Running this file DELETES all tables and creates them again, empty.
 -- Use it through `npm run db:reset` (which also loads the test data).
 
-DROP TABLE IF EXISTS sesiones, inscripciones, partidos, clubes, usuarias CASCADE;
+DROP VIEW IF EXISTS resultados_estado;
+DROP TABLE IF EXISTS resultados, sesiones, inscripciones, partidos, clubes, usuarias CASCADE;
 
 CREATE TABLE usuarias (
   id             SERIAL PRIMARY KEY,
@@ -65,5 +66,41 @@ CREATE TABLE inscripciones (
   partido_id  INTEGER NOT NULL REFERENCES partidos (id) ON DELETE CASCADE,
   usuaria_id  INTEGER NOT NULL REFERENCES usuarias (id),
   creada_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Which pair she played in ('A' or 'B'). Empty until someone records the result.
+  -- The "Amiga N" spots (friends without an account) aren't stored: they fill the
+  -- free places of each pair.
+  pareja      CHAR(1) CHECK (pareja IN ('A', 'B')),
   UNIQUE (partido_id, usuaria_id)  -- nobody can join the same match twice
 );
+
+-- The result of a played match (one per match: correcting it replaces it).
+-- It only counts once it's confirmed: by a player of the OTHER pair (the one that
+-- didn't record it), or automatically 3 days after the last change if nobody objects.
+CREATE TABLE resultados (
+  partido_id      INTEGER PRIMARY KEY REFERENCES partidos (id) ON DELETE CASCADE,
+  -- Each set as [games of pair A, games of pair B], e.g. [[6,4],[3,6],[10,8]].
+  -- JSONB = JSON stored by PostgreSQL. The backend checks the sets are valid padel scores.
+  sets            JSONB NOT NULL,
+  -- Stored (and not only computed from the sets) so the ranking is a simple query
+  ganadora        CHAR(1) NOT NULL CHECK (ganadora IN ('A', 'B')),
+  cargado_por     INTEGER NOT NULL REFERENCES usuarias (id),
+  actualizado_en  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Empty while pending. confirmado_en without confirmado_por = confirmed with no one
+  -- to ask (the other pair were only friends without an account).
+  confirmado_por  INTEGER REFERENCES usuarias (id),
+  confirmado_en   TIMESTAMPTZ
+);
+
+-- A VIEW is a saved query that we use like a table. This one adds to each result
+-- whether it already counts (confirmado) and which pair recorded it, so the
+-- "3 days" rule is written in a single place.
+CREATE VIEW resultados_estado AS
+SELECT
+  r.*,
+  i.pareja AS pareja_que_cargo,
+  (r.confirmado_en IS NOT NULL
+     OR now() >= r.actualizado_en + interval '3 days') AS confirmado,
+  r.actualizado_en + interval '3 days' AS se_confirma_solo_en
+FROM resultados r
+LEFT JOIN inscripciones i
+  ON i.partido_id = r.partido_id AND i.usuaria_id = r.cargado_por;

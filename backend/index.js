@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { hashearContrasena, verificarContrasena } from './contrasenas.js';
 import { crearSesion, cerrarSesion, requiereSesion } from './sesion.js';
+import { validarSets } from './resultados.js';
 
 const app = express();
 app.use(cors());
@@ -16,11 +17,26 @@ const POSICIONES = ['drive', 'reves', 'indistinto'];
 // ---------- Sign up, log in, log out (no session needed) ----------
 
 // Returns an error message (string) if something is wrong, or null if it's all valid.
-function validarRegistro(datos) {
-  const { nombre, email, contrasena, categoria, posicion } = datos;
-
+// Name, category and position: used when signing up and when editing the profile.
+function validarDatosDeJugadora({ nombre, categoria, posicion }) {
   if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 40) {
     return 'Escribí tu nombre (entre 2 y 40 letras)';
+  }
+  if (!CATEGORIAS.includes(categoria)) {
+    return 'Elegí tu categoría';
+  }
+  if (!POSICIONES.includes(posicion)) {
+    return 'Elegí tu posición';
+  }
+  return null;
+}
+
+function validarRegistro(datos) {
+  const { email, contrasena } = datos;
+
+  const errorDatos = validarDatosDeJugadora(datos);
+  if (errorDatos) {
+    return errorDatos;
   }
   // A simple check: something@something.something. The real proof would be a
   // confirmation email, which we can add later.
@@ -30,12 +46,6 @@ function validarRegistro(datos) {
   // The maximum avoids someone sending a giant text to make scrypt work forever
   if (typeof contrasena !== 'string' || contrasena.length < 8 || contrasena.length > 200) {
     return 'La contraseña tiene que tener al menos 8 caracteres';
-  }
-  if (!CATEGORIAS.includes(categoria)) {
-    return 'Elegí tu categoría';
-  }
-  if (!POSICIONES.includes(posicion)) {
-    return 'Elegí tu posición';
   }
   return null;
 }
@@ -140,13 +150,16 @@ async function buscarPartidos(filtro, valores = []) {
        p.posicion_buscada AS "posicionBuscada",
        p.nota,
        p.lugares_reservados AS "lugaresReservados",
+       -- true once the start time has passed (LOCALTIMESTAMP = now, in Tandil time)
+       p.fecha_hora <= LOCALTIMESTAMP AS empezo,
        COALESCE(
          (SELECT json_agg(
                    json_build_object(
                      'id', u.id,
                      'nombre', u.nombre,
                      'posicion', u.posicion,
-                     'organiza', u.id = p.organizadora_id
+                     'organiza', u.id = p.organizadora_id,
+                     'pareja', i.pareja
                    )
                    ORDER BY u.id = p.organizadora_id DESC, i.creada_en
                  )
@@ -154,7 +167,21 @@ async function buscarPartidos(filtro, valores = []) {
           JOIN usuarias u ON u.id = i.usuaria_id
           WHERE i.partido_id = p.id),
          '[]'
-       ) AS jugadoras
+       ) AS jugadoras,
+       -- The result, or null if nobody recorded it yet (see the resultados_estado view)
+       (SELECT json_build_object(
+                 'sets', r.sets,
+                 'ganadora', r.ganadora,
+                 'cargadoPor', uc.nombre,
+                 'cargadoPorPareja', r.pareja_que_cargo,
+                 'confirmado', r.confirmado,
+                 'confirmadoPor', ucf.nombre,
+                 'seConfirmaSolo', to_char(r.se_confirma_solo_en, 'YYYY-MM-DD"T"HH24:MI')
+               )
+        FROM resultados_estado r
+        JOIN usuarias uc ON uc.id = r.cargado_por
+        LEFT JOIN usuarias ucf ON ucf.id = r.confirmado_por
+        WHERE r.partido_id = p.id) AS resultado
      FROM partidos p
      JOIN clubes c ON c.id = p.club_id
      WHERE ${filtro}
@@ -167,21 +194,34 @@ async function buscarPartidos(filtro, valores = []) {
 // The database only stores how many spots friends (outside the app) took.
 // Here we turn that number into "Amiga 1", "Amiga 2"... right after the organizer,
 // so the screens look the same as before.
+// If the match has a result, each "Amiga" goes to the pair that still has a free place
+// (each pair has 2 places), so the screen can show both pairs complete.
 function armarPartido({ lugaresReservados, jugadoras, ...partido }) {
+  const libres = { A: 2, B: 2 };
+  for (const j of jugadoras) {
+    if (j.pareja) libres[j.pareja]--;
+  }
   const amigas = [];
   for (let i = 1; i <= lugaresReservados; i++) {
-    amigas.push({ id: `amiga-${i}`, nombre: `Amiga ${i}`, posicion: 'indistinto' });
+    let pareja = null;
+    if (partido.resultado) {
+      pareja = libres.A > 0 ? 'A' : 'B';
+      libres[pareja]--;
+    }
+    amigas.push({ id: `amiga-${i}`, nombre: `Amiga ${i}`, posicion: 'indistinto', pareja });
   }
   const [organizadora, ...resto] = jugadoras;
   const todas = organizadora ? [organizadora, ...amigas, ...resto] : amigas;
   return { ...partido, jugadoras: todas, anotadas: todas.length };
 }
 
-// Cancelled matches are not shown in the list.
+// The list shows only matches that are not cancelled and haven't started yet.
 // "async" lets the route wait (await) for the database. In Express 5, if the
 // query fails, the error is caught automatically and answered with a 500.
 app.get('/api/partidos', async (req, res) => {
-  const lista = await buscarPartidos("p.estado <> 'cancelado'");
+  const lista = await buscarPartidos(
+    "p.estado <> 'cancelado' AND p.fecha_hora > LOCALTIMESTAMP",
+  );
   res.json(lista);
 });
 
@@ -341,6 +381,7 @@ app.post('/api/partidos/:id/inscripciones', async (req, res) => {
       `SELECT
          p.estado,
          p.lugares_reservados AS "lugaresReservados",
+         p.fecha_hora <= LOCALTIMESTAMP AS empezo,
          (SELECT count(*) FROM inscripciones WHERE partido_id = p.id)::int AS inscriptas,
          EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $2) AS "yaEstoy"
@@ -356,6 +397,8 @@ app.post('/api/partidos/:id/inscripciones', async (req, res) => {
       rechazo = [404, 'Partido no encontrado'];
     } else if (p.estado === 'cancelado') {
       rechazo = [409, 'El partido fue cancelado'];
+    } else if (p.empezo) {
+      rechazo = [409, 'El partido ya empezó'];
     } else if (p.yaEstoy) {
       rechazo = [409, 'Ya estás anotada en este partido'];
     } else if (p.inscriptas + p.lugaresReservados >= 4) {
@@ -389,6 +432,10 @@ app.delete('/api/partidos/:id/inscripciones', async (req, res) => {
   if (!partido) {
     return res.status(404).json({ error: 'Partido no encontrado' });
   }
+  // Once it started the team is set (and later it's who the result counts for)
+  if (partido.empezo) {
+    return res.status(409).json({ error: 'El partido ya empezó' });
+  }
   const yo = partido.jugadoras.find((j) => j.id === req.usuariaId);
   if (!yo) {
     return res.status(400).json({ error: 'No estás anotada en este partido' });
@@ -419,6 +466,9 @@ app.delete('/api/partidos/:id', async (req, res) => {
       .status(403)
       .json({ error: 'Solo la organizadora puede cancelar el partido' });
   }
+  if (partido.empezo) {
+    return res.status(409).json({ error: 'El partido ya empezó' });
+  }
 
   await pool.query("UPDATE partidos SET estado = 'cancelado' WHERE id = $1", [
     partido.id,
@@ -426,33 +476,235 @@ app.delete('/api/partidos/:id', async (req, res) => {
   res.json(await partidoDeLaRuta(req));
 });
 
+// ---------- Result of a played match ----------
+// Any player of the match can record it. While it's pending, any player can also
+// correct it: the correction replaces it and now the OTHER pair has to confirm it.
+// Once confirmed (by the other pair, or automatically after 3 days) it can't change.
+// Body: { parejas: { "<player id>": "A" | "B", ... }, sets: [[6, 4], [3, 6], [10, 8]] }
+// - parejas: the pair of each player WITH an account. The "Amiga" spots fill the
+//   free places of each pair, so each pair can have at most 2 players with an account.
+// - sets: [games of pair A, games of pair B], checked by validarSets (resultados.js)
+app.post('/api/partidos/:id/resultado', async (req, res) => {
+  const partido = await partidoDeLaRuta(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  if (!partido.jugadoras.some((j) => j.id === req.usuariaId)) {
+    return res.status(403).json({ error: 'Solo las jugadoras del partido pueden cargar el resultado' });
+  }
+  if (partido.estado === 'cancelado') {
+    return res.status(409).json({ error: 'El partido fue cancelado' });
+  }
+  if (!partido.empezo) {
+    return res.status(409).json({ error: 'El partido todavía no se jugó' });
+  }
+  if (partido.anotadas < 4) {
+    return res.status(409).json({ error: 'El partido no estaba completo' });
+  }
+  if (partido.resultado?.confirmado) {
+    return res.status(409).json({ error: 'El resultado ya está confirmado' });
+  }
+
+  const { parejas, sets } = req.body ?? {};
+
+  // Every player with an account gets exactly one pair, and nobody else
+  const reales = partido.jugadoras.filter((j) => typeof j.id === 'number');
+  const asignadas = parejas && typeof parejas === 'object' ? parejas : {};
+  const todasAsignadas = reales.every((j) => ['A', 'B'].includes(asignadas[j.id]));
+  const sinExtras = Object.keys(asignadas).length === reales.length;
+  if (!todasAsignadas || !sinExtras) {
+    return res.status(400).json({ error: 'Elegí la pareja de cada jugadora' });
+  }
+  const enA = reales.filter((j) => asignadas[j.id] === 'A').length;
+  if (enA > 2 || reales.length - enA > 2) {
+    return res.status(400).json({ error: 'Cada pareja tiene 2 jugadoras' });
+  }
+
+  const resultado = validarSets(sets);
+  if (resultado.error) {
+    return res.status(400).json({ error: resultado.error });
+  }
+
+  // If the other pair has nobody with an account (only "Amiga" spots), there's
+  // nobody to ask: it's confirmed right away.
+  const miPareja = asignadas[req.usuariaId];
+  const hayQuienConfirme = reales.some((j) => asignadas[j.id] !== miPareja);
+
+  // Pairs + result saved together (transaction): never one without the other
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    for (const j of reales) {
+      await cliente.query(
+        'UPDATE inscripciones SET pareja = $1 WHERE partido_id = $2 AND usuaria_id = $3',
+        [asignadas[j.id], partido.id, j.id],
+      );
+    }
+    // "Upsert": insert, or if this match already has a result, replace it (a correction).
+    // A correction restarts the confirmation (and the 3 days).
+    await cliente.query(
+      `INSERT INTO resultados (partido_id, sets, ganadora, cargado_por, confirmado_en)
+       VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN NULL ELSE now() END)
+       ON CONFLICT (partido_id) DO UPDATE
+         SET sets = EXCLUDED.sets,
+             ganadora = EXCLUDED.ganadora,
+             cargado_por = EXCLUDED.cargado_por,
+             actualizado_en = now(),
+             confirmado_por = NULL,
+             confirmado_en = EXCLUDED.confirmado_en`,
+      [partido.id, JSON.stringify(sets), resultado.ganadora, req.usuariaId, hayQuienConfirme],
+    );
+    await cliente.query('COMMIT');
+  } catch (err) {
+    await cliente.query('ROLLBACK');
+    throw err;
+  } finally {
+    cliente.release();
+  }
+
+  res.status(201).json(await partidoDeLaRuta(req));
+});
+
+// Confirm: a player of the pair that did NOT record the result says it's right
+app.post('/api/partidos/:id/resultado/confirmar', async (req, res) => {
+  const partido = await partidoDeLaRuta(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  const yo = partido.jugadoras.find((j) => j.id === req.usuariaId);
+  if (!yo) {
+    return res.status(403).json({ error: 'Solo las jugadoras del partido pueden confirmar el resultado' });
+  }
+  const resultado = partido.resultado;
+  if (!resultado) {
+    return res.status(409).json({ error: 'Todavía no hay resultado para confirmar' });
+  }
+  if (resultado.confirmado) {
+    return res.status(409).json({ error: 'El resultado ya está confirmado' });
+  }
+  if (yo.pareja === resultado.cargadoPorPareja) {
+    return res.status(403).json({ error: 'Lo tiene que confirmar la otra pareja' });
+  }
+
+  await pool.query(
+    'UPDATE resultados SET confirmado_por = $1, confirmado_en = now() WHERE partido_id = $2',
+    [req.usuariaId, partido.id],
+  );
+  res.json(await partidoDeLaRuta(req));
+});
+
+// ---------- Ranking ----------
+// Players of a category with at least one recorded result, best first.
+// Points: 3 per match won, 1 per match lost (playing also counts). Only confirmed results.
+// RANK() gives the same position to ties (same points and same wins): 1, 2, 3, 3, 3, 6...
+async function rankingDeCategoria(categoria) {
+  const { rows } = await pool.query(
+    `SELECT
+       u.id,
+       u.nombre,
+       count(*)::int AS jugados,
+       count(*) FILTER (WHERE i.pareja = r.ganadora)::int AS ganados,
+       (3 * count(*) FILTER (WHERE i.pareja = r.ganadora)
+          + count(*) FILTER (WHERE i.pareja <> r.ganadora))::int AS puntos,
+       RANK() OVER (
+         ORDER BY 3 * count(*) FILTER (WHERE i.pareja = r.ganadora)
+                    + count(*) FILTER (WHERE i.pareja <> r.ganadora) DESC,
+                  count(*) FILTER (WHERE i.pareja = r.ganadora) DESC
+       )::int AS puesto
+     FROM usuarias u
+     JOIN inscripciones i ON i.usuaria_id = u.id
+     JOIN resultados_estado r ON r.partido_id = i.partido_id AND r.confirmado
+     JOIN partidos p ON p.id = i.partido_id AND p.estado <> 'cancelado'
+     WHERE u.categoria = $1
+     GROUP BY u.id
+     ORDER BY puesto, u.nombre`,
+    [categoria],
+  );
+  return rows;
+}
+
 // ---------- Profile of the logged-in player ----------
 // The frontend also calls it when it opens, to know who is logged in (or get 401).
 app.get('/api/yo', async (req, res) => {
   const yo = await datosDeUsuaria(req.usuariaId);
 
-  // Real data: matches I'm in, not cancelled, not in the past.
+  // Matches I'm in, not cancelled, that haven't started.
   // LOCALTIMESTAMP is "now" in the database's local time (Tandil), the same way
   // fecha_hora is stored. buscarPartidos already orders them soonest first.
   const proximos = await buscarPartidos(
     `p.estado <> 'cancelado'
-     AND p.fecha_hora >= LOCALTIMESTAMP
+     AND p.fecha_hora > LOCALTIMESTAMP
      AND EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $1)`,
     [req.usuariaId],
   );
 
+  // Matches I played (full, not cancelled) that still have no result: to remind me
+  const sinResultado = await buscarPartidos(
+    `p.estado <> 'cancelado'
+     AND p.fecha_hora <= LOCALTIMESTAMP
+     AND NOT EXISTS (SELECT 1 FROM resultados WHERE partido_id = p.id)
+     AND EXISTS (SELECT 1 FROM inscripciones
+                 WHERE partido_id = p.id AND usuaria_id = $1)`,
+    [req.usuariaId],
+  );
+
+  // Matches I played that have a result: my history, most recent first
+  // (buscarPartidos orders oldest first, so we reverse it)
+  const jugados = await buscarPartidos(
+    `p.estado <> 'cancelado'
+     AND EXISTS (SELECT 1 FROM resultados WHERE partido_id = p.id)
+     AND EXISTS (SELECT 1 FROM inscripciones
+                 WHERE partido_id = p.id AND usuaria_id = $1)`,
+    [req.usuariaId],
+  );
+
+  // Pending results that I have to confirm (I'm in the pair that didn't record it)
+  const paraConfirmar = await buscarPartidos(
+    `p.estado <> 'cancelado'
+     AND EXISTS (SELECT 1
+                 FROM resultados_estado r
+                 JOIN inscripciones mia ON mia.partido_id = r.partido_id
+                                       AND mia.usuaria_id = $1
+                 WHERE r.partido_id = p.id
+                   AND NOT r.confirmado
+                   AND mia.pareja <> r.pareja_que_cargo)`,
+    [req.usuariaId],
+  );
+
+  const ranking = await rankingDeCategoria(yo.categoria);
+  const miFila = ranking.find((r) => r.id === yo.id);
+
   res.json({
     ...yo,
-    // Test data until we store match results (last stages)
-    stats: { partidos: 24, ganados: 15, ranking: 3 },
-    ranking: [
-      { id: 2, nombre: 'Caro L.', puntos: 18 },
-      { id: 3, nombre: 'Mica P.', puntos: 16 },
-      { id: yo.id, nombre: yo.nombre, puntos: 15 },
-    ],
+    // If I have no results yet: 0 matches and no position (null)
+    stats: {
+      partidos: miFila?.jugados ?? 0,
+      ganados: miFila?.ganados ?? 0,
+      ranking: miFila?.puesto ?? null,
+    },
+    ranking,
     proximos,
+    // Only the full ones: a match that wasn't complete can't have a result
+    sinResultado: sinResultado.filter((p) => p.anotadas === 4),
+    jugados: jugados.reverse(),
+    paraConfirmar,
   });
+});
+
+// Edit my profile: name, category and position.
+// PUT = "replace these values" (we send the three, even the ones that didn't change).
+app.put('/api/yo', async (req, res) => {
+  const datos = req.body ?? {};
+  const error = validarDatosDeJugadora(datos);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  await pool.query(
+    'UPDATE usuarias SET nombre = $1, categoria = $2, posicion = $3 WHERE id = $4',
+    [datos.nombre.trim(), datos.categoria, datos.posicion, req.usuariaId],
+  );
+  res.json(await datosDeUsuaria(req.usuariaId));
 });
 
 app.listen(3000, () =>

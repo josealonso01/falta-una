@@ -614,6 +614,17 @@ button.boton-grande.secundario:disabled {
   padding: 12px 14px;
   margin: 0 0 16px;
 }
+/* Match already played: same shape, but neutral (it's not bad news) */
+.aviso-jugado {
+  background: #fff;
+  color: #7a5c68;
+  box-shadow: inset 0 0 0 1px #f1cfdc;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+}
 
 /* ---------- Profile ---------- */
 .perfil {
@@ -809,4 +820,191 @@ button.boton-grande.cerrar-sesion {
   flex: none;
   width: 100%;
   margin-top: 28px;
+}
+
+/* An empty ranking (no results yet) doesn't show its white box */
+.ranking:empty {
+  display: none;
+}
+
+/* ---------- Match result ---------- */
+/* Scoreboard in Detalle: one row per pair, one number per set */
+.marcador {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(184, 58, 107, 0.08);
+  padding: 6px 16px 12px;
+}
+.marcador-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1cfdc;
+}
+.marcador-pareja {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.marcador-pareja strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.marcador-fila.ganadora .marcador-pareja strong {
+  font-weight: 800;
+}
+.marcador-gano {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e3f2ea;
+  color: #2f6b4f;
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.marcador-sets {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.marcador-sets .set {
+  width: 32px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: #7a5c68;
+}
+.marcador-sets .set.ganado {
+  color: #2b1a22;
+  font-weight: 800;
+}
+.marcador-pie {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #7a5c68;
+}
+
+/* Choose each player's pair */
+.asignar-parejas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.asignar-fila {
+  background: #fff;
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.asignar-nombre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.asignar-nombre strong {
+  font-size: 15px;
+}
+.segmentado.dos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.formulario .ayuda {
+  display: block;
+  margin: 8px 0 0;
+}
+
+/* Sets table: names column + one column per pair */
+.tabla-sets {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.tabla-sets-fila {
+  display: contents; /* its children go straight into the grid */
+}
+.tabla-sets-pareja {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #7a5c68;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tabla-sets-pareja strong {
+  font-size: 13px;
+  color: #2b1a22;
+}
+.tabla-sets-nombre {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5a4250;
+}
+.tabla-sets input {
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid #f1cfdc;
+  background: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: #2b1a22;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.tabla-sets input:focus {
+  outline: 2px solid #b83a6b;
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+/* Played matches in Perfil */
+.estado.perdido {
+  background: #fff;
+  color: #7a5c68;
+  box-shadow: inset 0 0 0 1px #f1cfdc;
+}
+.marcador-corto {
+  font-weight: 700;
+  color: #2b1a22;
+  white-space: pre; /* keeps the double space between sets */
+}
+
+/* Pending result (waiting for the other pair to confirm) */
+.marcador-pie.pendiente {
+  line-height: 1.5;
+}
+.marcador-pendiente {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fbe4ec;
+  color: #8e2c55;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* "Editar perfil" in Perfil: outlined and small, under the chips (44px touch area) */
+.boton-editar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  margin-top: 4px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px #b83a6b;
+  color: #b83a6b;
+  font-size: 14px;
+  font-weight: 700;
+}
+.boton-editar:hover {
+  background: #fbe4ec;
 }

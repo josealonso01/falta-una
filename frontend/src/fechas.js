@@ -15,6 +15,12 @@ function esManana(fecha) {
   return esMismoDia(fecha, manana);
 }
 
+function esAyer(fecha) {
+  const ayer = new Date();
+  ayer.setDate(ayer.getDate() - 1);
+  return esMismoDia(fecha, ayer);
+}
+
 function capitalizar(texto) {
   return texto[0].toUpperCase() + texto.slice(1);
 }
@@ -43,6 +49,18 @@ export function formatearCuando(fechaIso) {
   else if (esManana(fecha)) dia = 'Mañana';
   else dia = capitalizar(diaCorto(fecha));
   return `${dia} · ${formatearHora(fechaIso)}`;
+}
+
+// For played matches: "Hoy" / "Ayer" / "Jue 27 nov" (with the month: it can be weeks ago)
+export function formatearJugado(fechaIso) {
+  const fecha = new Date(fechaIso);
+  if (esHoy(fecha)) return 'Hoy';
+  if (esAyer(fecha)) return 'Ayer';
+  const texto = fecha
+    .toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(',', '')
+    .replace('.', '');
+  return capitalizar(texto);
 }
 
 // For the detail screen: "Hoy, vie 11" / "Mañana, sáb 12" / "Dom 13"

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
+import Marcador from '../components/Marcador.jsx';
 import { useSesion } from '../sesion.js';
 import { formatearDia, formatearHora } from '../fechas.js';
 
@@ -54,6 +55,18 @@ export default function Detalle() {
   const yo = partido?.jugadoras.find((j) => j.id === usuaria.id);
   const soyOrganizadora = yo?.organiza === true;
   const cancelado = partido?.estado === 'cancelado';
+  // The backend tells us if the start time already passed (it doesn't depend on the phone's clock)
+  const empezo = partido?.empezo === true;
+  // Any player of a played, full match can record the result (or correct it while pending)
+  const puedoCargarResultado = empezo && !cancelado && Boolean(yo) && partido.anotadas === 4;
+  const resultado = partido?.resultado;
+  // A pending result is confirmed by the pair that did NOT record it: is that my pair?
+  const meTocaConfirmar =
+    puedoCargarResultado &&
+    resultado &&
+    !resultado.confirmado &&
+    Boolean(yo.pareja) &&
+    yo.pareja !== resultado.cargadoPorPareja;
 
   // Sends a join / leave / cancel request. The backend answers with the updated
   // match, so we just replace our copy and React redraws the screen.
@@ -92,8 +105,34 @@ export default function Detalle() {
     if (data) navigate('/');
   }
 
+  function confirmarResultado() {
+    ejecutar('POST', `${API}/${id}/resultado/confirmar`);
+  }
+
+  function irACargarResultado() {
+    navigate(`/partidos/${id}/resultado`);
+  }
+
+  // The big button on the right. botonExtra (optional) goes on the left, in place of
+  // "Compartir": we use it when there are two things to choose from (confirm or correct).
   let botonPrincipal;
-  if (soyOrganizadora) {
+  let botonExtra = null;
+  if (empezo) {
+    // Nobody can join, leave or cancel anymore: what's left is the result
+    if (!puedoCargarResultado) {
+      botonPrincipal = { texto: 'Partido jugado', accion: null };
+    } else if (!resultado) {
+      botonPrincipal = { texto: 'Cargar resultado', accion: irACargarResultado };
+    } else if (resultado.confirmado) {
+      botonPrincipal = { texto: 'Resultado confirmado', accion: null };
+    } else if (meTocaConfirmar) {
+      botonPrincipal = { texto: 'Confirmar', accion: confirmarResultado };
+      botonExtra = { texto: 'Corregir', accion: irACargarResultado };
+    } else {
+      // My pair recorded it and it's waiting for the other: I can still fix a mistake
+      botonPrincipal = { texto: 'Corregir resultado', accion: irACargarResultado, secundario: true };
+    }
+  } else if (soyOrganizadora) {
     botonPrincipal = { texto: 'Cancelar partido', accion: cancelar, secundario: true };
   } else if (yo) {
     botonPrincipal = { texto: 'Bajarme del partido', accion: bajarme, secundario: true };
@@ -120,6 +159,13 @@ export default function Detalle() {
       {cancelado && (
         <p className="aviso-cancelado" role="status">
           Este partido fue cancelado por la organizadora.
+        </p>
+      )}
+      {empezo && !cancelado && (
+        <p className="aviso-jugado" role="status">
+          Este partido ya se jugó.
+          {puedoCargarResultado && !resultado && ' Cargá el resultado para que cuente en el ranking.'}
+          {meTocaConfirmar && ' La otra pareja cargó el resultado: confirmalo o corregilo.'}
         </p>
       )}
 
@@ -160,6 +206,13 @@ export default function Detalle() {
               </p>
             )}
           </section>
+
+          {partido.resultado && (
+            <section>
+              <h2 className="h2-seccion">Resultado</h2>
+              <Marcador partido={partido} />
+            </section>
+          )}
 
           <section>
             <h2 className="h2-seccion">
@@ -215,14 +268,25 @@ export default function Detalle() {
               </p>
             )}
             <div className="fila-acciones">
-              <button type="button" className="boton-compartir" aria-label="Compartir partido">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
-                </svg>
-              </button>
+              {botonExtra ? (
+                <button
+                  type="button"
+                  className="boton-grande secundario"
+                  disabled={enviando}
+                  onClick={botonExtra.accion}
+                >
+                  {botonExtra.texto}
+                </button>
+              ) : (
+                <button type="button" className="boton-compartir" aria-label="Compartir partido">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+                  </svg>
+                </button>
+              )}
               <button
                 type="button"
                 className={botonPrincipal.secundario ? 'boton-grande secundario' : 'boton-grande'}

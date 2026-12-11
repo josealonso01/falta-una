@@ -29,7 +29,8 @@ try {
       (SELECT count(*) FROM usuarias)      AS usuarias,
       (SELECT count(*) FROM clubes)        AS clubes,
       (SELECT count(*) FROM partidos)      AS partidos,
-      (SELECT count(*) FROM inscripciones) AS inscripciones
+      (SELECT count(*) FROM inscripciones) AS inscripciones,
+      (SELECT count(*) FROM resultados)    AS resultados
   `);
   console.log('Base de datos reiniciada:', rows[0]);
 } catch (error) {
