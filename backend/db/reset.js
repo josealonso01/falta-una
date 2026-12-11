@@ -1,6 +1,13 @@
 // Deletes the whole database and loads it again: tables (schema.sql) + test data (seed.sql).
 // Usage: npm run db:reset
 import { readFile } from 'node:fs/promises';
+
+// Safety: this deletes EVERYTHING. Never online, with real players' data.
+if (process.env.NODE_ENV === 'production') {
+  console.error('db:reset no se puede usar en producción: borraría los datos reales.');
+  process.exit(1);
+}
+
 import { pool } from '../db.js';
 import { hashearContrasena } from '../contrasenas.js';
 

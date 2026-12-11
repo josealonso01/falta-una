@@ -1,13 +1,23 @@
+// First of all: the whole app in Tandil time (see zonaHoraria.js)
+import './zonaHoraria.js';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
-import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { hashearContrasena, verificarContrasena } from './contrasenas.js';
 import { crearSesion, cerrarSesion, cerrarOtrasSesiones, requiereSesion } from './sesion.js';
 import { validarSets } from './resultados.js';
+import { limiteContrasena, limiteRegistro } from './limites.js';
+
+// NODE_ENV=production is set in Render's settings. On your computer it's not set.
+const PRODUCCION = process.env.NODE_ENV === 'production';
 
 const app = express();
-app.use(cors());
+// Online, requests reach us through Render's servers (a "proxy"). This tells Express
+// to trust them, so it knows the visitor's real address and that the connection is https.
+if (PRODUCCION) {
+  app.set('trust proxy', 1);
+}
 app.use(express.json());
 app.use(cookieParser()); // reads the request's cookies into req.cookies
 
@@ -67,7 +77,7 @@ async function datosDeUsuaria(id) {
   return rows[0];
 }
 
-app.post('/api/registro', async (req, res) => {
+app.post('/api/registro', limiteRegistro, async (req, res) => {
   const datos = req.body ?? {};
   const error = validarRegistro(datos);
   if (error) {
@@ -102,7 +112,7 @@ app.post('/api/registro', async (req, res) => {
 // could find out which emails have an account by measuring how long we take.
 const HASH_FALSO = await hashearContrasena('no-es-la-contrasena-de-nadie');
 
-app.post('/api/login', async (req, res) => {
+app.post('/api/login', limiteContrasena, async (req, res) => {
   const { email, contrasena } = req.body ?? {};
   if (typeof email !== 'string' || typeof contrasena !== 'string' || contrasena.length > 200) {
     return res.status(400).json({ error: 'Completá tu email y contraseña' });
@@ -724,7 +734,7 @@ async function contrasenaActualCorrecta(usuariaId, contrasena) {
   return verificarContrasena(contrasena, rows[0].password_hash);
 }
 
-app.put('/api/yo/email', async (req, res) => {
+app.put('/api/yo/email', limiteContrasena, async (req, res) => {
   const { email, contrasenaActual } = req.body ?? {};
   if (!esEmailValido(email)) {
     return res.status(400).json({ error: 'El email no es válido' });
@@ -746,7 +756,7 @@ app.put('/api/yo/email', async (req, res) => {
   res.json(await datosDeUsuaria(req.usuariaId));
 });
 
-app.put('/api/yo/contrasena', async (req, res) => {
+app.put('/api/yo/contrasena', limiteContrasena, async (req, res) => {
   const { contrasenaActual, contrasenaNueva } = req.body ?? {};
   if (!esContrasenaValida(contrasenaNueva)) {
     return res.status(400).json({ error: 'La contraseña nueva tiene que tener al menos 8 caracteres' });
@@ -761,6 +771,25 @@ app.put('/api/yo/contrasena', async (req, res) => {
   res.status(204).end();
 });
 
-app.listen(3000, () =>
-  console.log('Servidor en http://localhost:3000'),
-);
+// Any other /api address: JSON 404 (and not the app's page, see below)
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'No encontrado' });
+});
+
+// ---------- The frontend (only online) ----------
+// Online there's no Vite: `npm run build` turns the React app into plain files in
+// frontend/dist, and Express sends them. Everything lives on one address, so the
+// login cookie works without CORS. On your computer Vite (port 5173) still does this.
+if (PRODUCCION) {
+  const carpetaFrontend = fileURLToPath(new URL('../frontend/dist', import.meta.url));
+  app.use(express.static(carpetaFrontend));
+  // Addresses like /perfil or /partidos/3 aren't files: we send index.html and
+  // React Router shows the right screen. ("/{*resto}" = any path, Express 5 syntax)
+  app.get('/{*resto}', (req, res) => {
+    res.sendFile('index.html', { root: carpetaFrontend });
+  });
+}
+
+// Online, Render chooses the port and passes it in PORT
+const PUERTO = process.env.PORT ?? 3000;
+app.listen(PUERTO, () => console.log(`Servidor en el puerto ${PUERTO}`));

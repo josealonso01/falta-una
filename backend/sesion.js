@@ -18,10 +18,12 @@ function hashDelToken(token) {
 // Cookie settings:
 // - httpOnly: the page's JavaScript can't read it, so a malicious script can't steal it.
 // - sameSite 'lax': other websites can't make the browser send it in a POST/DELETE to us.
-// - secure (only over https) gets turned on in stage 10, when the app is online.
+// - secure: only travels over https. Online (production) always; on your computer
+//   it's off, because localhost uses http.
 const OPCIONES_COOKIE = {
   httpOnly: true,
   sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
   path: '/',
 };
 

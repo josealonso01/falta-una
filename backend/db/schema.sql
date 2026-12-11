@@ -2,6 +2,17 @@
 -- Running this file DELETES all tables and creates them again, empty.
 -- Use it through `npm run db:reset` (which also loads the test data).
 
+-- The whole app works in Tandil time (see backend/zonaHoraria.js). Saving it in the
+-- database's settings makes EVERY new connection start in this zone, so LOCALTIMESTAMP
+-- is Tandil time even on a server that runs in UTC. ("format" builds the command
+-- with this database's name, whatever it's called.)
+DO $
+BEGIN
+  EXECUTE format('ALTER DATABASE %I SET timezone TO %L',
+                 current_database(), 'America/Argentina/Buenos_Aires');
+END
+$;
+
 DROP VIEW IF EXISTS resultados_estado;
 DROP TABLE IF EXISTS resultados, sesiones, inscripciones, partidos, clubes, usuarias CASCADE;
 
