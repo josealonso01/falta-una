@@ -1,6 +1,7 @@
 // First of all: the whole app in Tandil time (see zonaHoraria.js)
 import { ZONA_HORARIA } from './zonaHoraria.js';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
@@ -8,6 +9,7 @@ import { hashearContrasena, verificarContrasena } from './contrasenas.js';
 import { crearSesion, cerrarSesion, cerrarOtrasSesiones, requiereSesion } from './sesion.js';
 import { validarSets } from './resultados.js';
 import { limiteContrasena, limiteRegistro } from './limites.js';
+import { htmlConVistaPrevia } from './vistaPrevia.js';
 
 // "Now" in Tandil, written INSIDE each query. now() is the exact instant; AT TIME ZONE
 // turns it into Tandil's clock time, the same kind of value as partidos.fecha_hora.
@@ -793,6 +795,15 @@ app.use('/api', (req, res) => {
 if (PRODUCCION) {
   const carpetaFrontend = fileURLToPath(new URL('../frontend/dist', import.meta.url));
   app.use(express.static(carpetaFrontend));
+  // A shared match link: the same index.html, but with that match's data in the
+  // preview tags (see vistaPrevia.js). We read the file once, when the server starts.
+  const plantilla = readFileSync(`${carpetaFrontend}/index.html`, 'utf8');
+  app.get('/partidos/:id', async (req, res) => {
+    const partido = await partidoDeLaRuta(req);
+    if (!partido) return res.send(plantilla); // React shows "Este partido no existe"
+    const url = `${req.protocol}://${req.get('host')}/partidos/${partido.id}`;
+    res.send(htmlConVistaPrevia(plantilla, partido, url));
+  });
   // Addresses like /perfil or /partidos/3 aren't files: we send index.html and
   // React Router shows the right screen. ("/{*resto}" = any path, Express 5 syntax)
   app.get('/{*resto}', (req, res) => {
