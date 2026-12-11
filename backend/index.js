@@ -93,6 +93,87 @@ app.get('/api/partidos/:id', (req, res) => {
   res.json(conAnotadas(partido));
 });
 
+// ---------- Create a match ----------
+const CATEGORIAS = ['8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
+const POSICIONES = ['drive', 'reves', 'indistinto'];
+
+// Until we have login (stage 8), every match is created by this fixed user.
+const USUARIA_ACTUAL = { nombre: 'Josefina A.', posicion: 'drive' };
+
+// Returns an error message (string) if something is wrong, or null if it's all valid.
+function validarPartido(datos) {
+  const { club, fecha, hora, categoria, faltan, posicionBuscada, nota } = datos;
+
+  if (typeof club !== 'string' || club.trim() === '') {
+    return 'Falta el club';
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha ?? '') || !/^\d{2}:\d{2}$/.test(hora ?? '')) {
+    return 'El día o la hora no son válidos';
+  }
+  const fechaHora = new Date(`${fecha}T${hora}`);
+  if (Number.isNaN(fechaHora.getTime())) {
+    return 'El día o la hora no son válidos';
+  }
+  if (fechaHora < new Date()) {
+    return 'El partido no puede ser en el pasado';
+  }
+  if (!CATEGORIAS.includes(categoria)) {
+    return 'Elegí una categoría';
+  }
+  if (![1, 2, 3].includes(faltan)) {
+    return 'Cuántas faltan tiene que ser 1, 2 o 3';
+  }
+  if (!POSICIONES.includes(posicionBuscada)) {
+    return 'Elegí la posición que buscás';
+  }
+  if (nota !== undefined && (typeof nota !== 'string' || nota.length > 300)) {
+    return 'La nota puede tener hasta 300 caracteres';
+  }
+  return null;
+}
+
+// Adds minutes to an "HH:MM" time. "19:30" + 90 -> "21:00"
+function sumarMinutos(hora, minutos) {
+  const [h, m] = hora.split(':').map(Number);
+  const total = (h * 60 + m + minutos) % (24 * 60);
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+app.post('/api/partidos', (req, res) => {
+  const datos = req.body ?? {};
+  const error = validarPartido(datos);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  // The organizer takes one spot. Until there's login, the spots that are
+  // already filled (besides hers) are placeholder friends.
+  const ocupadas = 4 - datos.faltan;
+  const jugadoras = [{ ...USUARIA_ACTUAL, organiza: true }];
+  for (let i = 1; i < ocupadas; i++) {
+    jugadoras.push({ nombre: `Amiga ${i}`, posicion: 'indistinto' });
+  }
+
+  const nuevo = {
+    id: Math.max(0, ...partidos.map((p) => p.id)) + 1,
+    club: datos.club.trim(),
+    direccion: (datos.direccion ?? '').trim(),
+    fecha: `${datos.fecha}T${datos.hora}`,
+    horaFin: sumarMinutos(datos.hora, 90),
+    cancha: 'A confirmar',
+    precioPorPersona: null,
+    categoria: datos.categoria,
+    posicionBuscada: datos.posicionBuscada,
+    nota: (datos.nota ?? '').trim(),
+    jugadoras,
+  };
+
+  partidos.push(nuevo);
+  res.status(201).json(conAnotadas(nuevo));
+});
+
 app.listen(3000, () =>
   console.log('Servidor en http://localhost:3000'),
 );
