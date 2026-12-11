@@ -582,3 +582,35 @@ button:disabled:hover {
   color: #b83a6b;
   text-align: center;
 }
+
+/* ---------- Join / leave / cancel ---------- */
+.fila-acciones {
+  display: flex;
+  gap: 10px;
+}
+/* Outlined button for "Bajarme" / "Cancelar": less prominent than "Sumarme" */
+button.boton-grande.secundario {
+  background: #fff;
+  color: #b83a6b;
+  box-shadow: inset 0 0 0 2px #b83a6b;
+}
+button.boton-grande.secundario:hover {
+  background: #fbe4ec;
+}
+button.boton-grande.secundario:disabled {
+  color: #d98aa9;
+  box-shadow: inset 0 0 0 2px #e9a8c0;
+  background: #fff;
+}
+.jugadora.vos {
+  box-shadow: inset 0 0 0 2px #e9a8c0;
+}
+.aviso-cancelado {
+  background: #fbe4ec;
+  color: #8e2c55;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+}

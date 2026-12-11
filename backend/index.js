@@ -7,9 +7,18 @@ app.use(express.json());
 
 // Test data (prices and addresses are made up). Will move to PostgreSQL in a later stage.
 // posicion / posicionBuscada: 'drive' | 'reves' | 'indistinto'
+// estado: 'abierto' | 'cancelado'  ("completo" is derived: 4 players)
+// jugadoras[].id is the user's id. User 1 is the current user (see USUARIA_ACTUAL).
+// Until we have login (stage 8), every action is done by this fixed user.
+const USUARIA_ACTUAL = { id: 1, nombre: 'Josefina A.', posicion: 'drive' };
+
+// Placeholder friends created with a match get ids from here on (never clash with real users).
+let siguienteIdInvitada = 1000;
+
 const partidos = [
   {
     id: 1,
+    estado: 'abierto',
     club: 'Club Pádel Norte',
     direccion: 'Av. Santamarina 1250, Tandil',
     fecha: '2026-12-11T19:30',
@@ -20,13 +29,14 @@ const partidos = [
     posicionBuscada: 'reves',
     nota: 'Partido tranqui pero competitivo. Llevamos pelotas nuevas, después tomamos algo en el club.',
     jugadoras: [
-      { nombre: 'Caro L.', posicion: 'drive', organiza: true },
-      { nombre: 'Mica P.', posicion: 'reves' },
-      { nombre: 'Sofi R.', posicion: 'drive' },
+      { id: 2, nombre: 'Caro L.', posicion: 'drive', organiza: true },
+      { id: 3, nombre: 'Mica P.', posicion: 'reves' },
+      { id: 4, nombre: 'Sofi R.', posicion: 'drive' },
     ],
   },
   {
     id: 2,
+    estado: 'abierto',
     club: 'Complejo La Movediza',
     direccion: 'Quintana 480, Tandil',
     fecha: '2026-12-12T18:00',
@@ -37,12 +47,13 @@ const partidos = [
     posicionBuscada: 'indistinto',
     nota: '',
     jugadoras: [
-      { nombre: 'Lu M.', posicion: 'reves', organiza: true },
-      { nombre: 'Agus T.', posicion: 'drive' },
+      { id: 5, nombre: 'Lu M.', posicion: 'reves', organiza: true },
+      { id: 6, nombre: 'Agus T.', posicion: 'drive' },
     ],
   },
   {
     id: 3,
+    estado: 'abierto',
     club: 'Pádel del Centro',
     direccion: 'Pinto 735, Tandil',
     fecha: '2026-12-13T10:00',
@@ -53,13 +64,14 @@ const partidos = [
     posicionBuscada: 'drive',
     nota: 'Buscamos alguien que juegue de drive, nivel parejo.',
     jugadoras: [
-      { nombre: 'Vale G.', posicion: 'reves', organiza: true },
-      { nombre: 'Flor D.', posicion: 'drive' },
-      { nombre: 'Juli S.', posicion: 'reves' },
+      { id: 7, nombre: 'Vale G.', posicion: 'reves', organiza: true },
+      { id: 8, nombre: 'Flor D.', posicion: 'drive' },
+      { id: 9, nombre: 'Juli S.', posicion: 'reves' },
     ],
   },
   {
     id: 4,
+    estado: 'abierto',
     club: 'Club Pádel Norte',
     direccion: 'Av. Santamarina 1250, Tandil',
     fecha: '2026-12-14T17:00',
@@ -69,7 +81,7 @@ const partidos = [
     categoria: '5ta',
     posicionBuscada: 'indistinto',
     nota: 'Recién arranco a armar, ¡sumate!',
-    jugadoras: [{ nombre: 'Pau B.', posicion: 'drive', organiza: true }],
+    jugadoras: [{ id: 10, nombre: 'Pau B.', posicion: 'drive', organiza: true }],
   },
 ];
 
@@ -78,27 +90,27 @@ function conAnotadas(partido) {
   return { ...partido, anotadas: partido.jugadoras.length };
 }
 
+function buscarPartido(req) {
+  const id = Number(req.params.id);
+  return partidos.find((p) => p.id === id);
+}
+
+// Cancelled matches are not shown in the list
 app.get('/api/partidos', (req, res) => {
-  res.json(partidos.map(conAnotadas));
+  res.json(partidos.filter((p) => p.estado !== 'cancelado').map(conAnotadas));
 });
 
 app.get('/api/partidos/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const partido = partidos.find((p) => p.id === id);
-
+  const partido = buscarPartido(req);
   if (!partido) {
     return res.status(404).json({ error: 'Partido no encontrado' });
   }
-
   res.json(conAnotadas(partido));
 });
 
 // ---------- Create a match ----------
 const CATEGORIAS = ['8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
 const POSICIONES = ['drive', 'reves', 'indistinto'];
-
-// Until we have login (stage 8), every match is created by this fixed user.
-const USUARIA_ACTUAL = { nombre: 'Josefina A.', posicion: 'drive' };
 
 // Returns an error message (string) if something is wrong, or null if it's all valid.
 function validarPartido(datos) {
@@ -153,11 +165,16 @@ app.post('/api/partidos', (req, res) => {
   const ocupadas = 4 - datos.faltan;
   const jugadoras = [{ ...USUARIA_ACTUAL, organiza: true }];
   for (let i = 1; i < ocupadas; i++) {
-    jugadoras.push({ nombre: `Amiga ${i}`, posicion: 'indistinto' });
+    jugadoras.push({
+      id: siguienteIdInvitada++,
+      nombre: `Amiga ${i}`,
+      posicion: 'indistinto',
+    });
   }
 
   const nuevo = {
     id: Math.max(0, ...partidos.map((p) => p.id)) + 1,
+    estado: 'abierto',
     club: datos.club.trim(),
     direccion: (datos.direccion ?? '').trim(),
     fecha: `${datos.fecha}T${datos.hora}`,
@@ -172,6 +189,65 @@ app.post('/api/partidos', (req, res) => {
 
   partidos.push(nuevo);
   res.status(201).json(conAnotadas(nuevo));
+});
+
+// ---------- Join / leave / cancel ----------
+
+// Join: the current user takes a free spot
+app.post('/api/partidos/:id/inscripciones', (req, res) => {
+  const partido = buscarPartido(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  if (partido.estado === 'cancelado') {
+    return res.status(409).json({ error: 'El partido fue cancelado' });
+  }
+  if (partido.jugadoras.some((j) => j.id === USUARIA_ACTUAL.id)) {
+    return res.status(409).json({ error: 'Ya estás anotada en este partido' });
+  }
+  if (partido.jugadoras.length >= 4) {
+    return res.status(409).json({ error: 'El partido está completo' });
+  }
+
+  partido.jugadoras.push({ ...USUARIA_ACTUAL });
+  res.status(201).json(conAnotadas(partido));
+});
+
+// Leave: the current user frees her spot (the organizer can't, she cancels instead)
+app.delete('/api/partidos/:id/inscripciones', (req, res) => {
+  const partido = buscarPartido(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  const yo = partido.jugadoras.find((j) => j.id === USUARIA_ACTUAL.id);
+  if (!yo) {
+    return res.status(400).json({ error: 'No estás anotada en este partido' });
+  }
+  if (yo.organiza) {
+    return res
+      .status(400)
+      .json({ error: 'Sos la organizadora: cancelá el partido' });
+  }
+
+  partido.jugadoras = partido.jugadoras.filter((j) => j.id !== USUARIA_ACTUAL.id);
+  res.json(conAnotadas(partido));
+});
+
+// Cancel: only the organizer. We keep the match with estado 'cancelado' instead of deleting it.
+app.delete('/api/partidos/:id', (req, res) => {
+  const partido = buscarPartido(req);
+  if (!partido) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  const organizadora = partido.jugadoras.find((j) => j.organiza);
+  if (organizadora?.id !== USUARIA_ACTUAL.id) {
+    return res
+      .status(403)
+      .json({ error: 'Solo la organizadora puede cancelar el partido' });
+  }
+
+  partido.estado = 'cancelado';
+  res.json(conAnotadas(partido));
 });
 
 app.listen(3000, () =>
