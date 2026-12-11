@@ -337,8 +337,19 @@ app.get('/api/partidos/:id/contacto', async (req, res) => {
 // ---------- Create a match ----------
 
 // Returns an error message (string) if something is wrong, or null if it's all valid.
+// The optional price per person, as typed ("8500", "8.500", "$ 8.500"): a whole
+// number of pesos, or null if left empty. Returns { precio } or { error }.
+function leerPrecio(texto) {
+  if (texto == null || String(texto).trim() === '') return { precio: null };
+  const limpio = String(texto).replace(/[$.\s]/g, '');
+  if (!/^\d{1,7}$/.test(limpio)) {
+    return { error: 'El precio tiene que ser un número de pesos (por ejemplo 8500)' };
+  }
+  return { precio: Number(limpio) };
+}
+
 function validarPartido(datos) {
-  const { club, fecha, hora, categoria, faltan, posicionBuscada, nota } = datos;
+  const { club, fecha, hora, categoria, faltan, posicionBuscada, nota, cancha, precio } = datos;
 
   if (typeof club !== 'string' || club.trim() === '') {
     return 'Falta el club';
@@ -364,6 +375,13 @@ function validarPartido(datos) {
   }
   if (nota !== undefined && (typeof nota !== 'string' || nota.length > 300)) {
     return 'La nota puede tener hasta 300 caracteres';
+  }
+  if (cancha != null && (typeof cancha !== 'string' || cancha.trim().length > 40)) {
+    return 'La cancha puede tener hasta 40 caracteres';
+  }
+  const { error } = leerPrecio(precio);
+  if (error) {
+    return error;
   }
   return null;
 }
@@ -412,8 +430,8 @@ app.post('/api/partidos', async (req, res) => {
     const partido = await cliente.query(
       `INSERT INTO partidos
          (club_id, organizadora_id, fecha_hora, hora_fin, categoria,
-          posicion_buscada, nota, lugares_reservados)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          posicion_buscada, nota, lugares_reservados, cancha, precio_por_persona)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id`,
       [
         club.rows[0].id,
@@ -424,6 +442,9 @@ app.post('/api/partidos', async (req, res) => {
         datos.posicionBuscada,
         (datos.nota ?? '').trim(),
         lugaresReservados,
+        // Left empty: "A confirmar" (the screen shows that text as it is)
+        (datos.cancha ?? '').trim() || 'A confirmar',
+        leerPrecio(datos.precio).precio, // null = "A confirmar"
       ],
     );
     partidoId = partido.rows[0].id;

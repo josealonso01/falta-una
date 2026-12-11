@@ -552,6 +552,8 @@ button:disabled:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  /* If one label takes two lines, both boxes still line up at the bottom */
+  align-items: end;
 }
 /* Date and time: iPhone draws these fields with its own style and a minimum width,
    so they ignored the column and overlapped. Without its style, each one stays in its

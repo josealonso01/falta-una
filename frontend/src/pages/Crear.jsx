@@ -22,6 +22,8 @@ export default function Crear() {
   const [direccion, setDireccion] = useState('');
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('');
+  const [cancha, setCancha] = useState('');
+  const [precio, setPrecio] = useState('');
   const [categoria, setCategoria] = useState('');
   const [faltan, setFaltan] = useState(1);
   const [posicionBuscada, setPosicionBuscada] = useState('indistinto');
@@ -49,6 +51,8 @@ export default function Crear() {
           direccion,
           fecha,
           hora,
+          cancha,
+          precio,
           categoria,
           faltan,
           posicionBuscada,
@@ -122,6 +126,31 @@ export default function Crear() {
               value={hora}
               onChange={(e) => setHora(e.target.value)}
               required
+            />
+          </div>
+        </div>
+
+        {/* Optional: left empty, the match shows "A confirmar" */}
+        <div className="dos-columnas">
+          <div className="campo">
+            <label htmlFor="cancha">Cancha (opcional)</label>
+            <input
+              id="cancha"
+              placeholder="Ej.: 2 · techada"
+              maxLength={40}
+              value={cancha}
+              onChange={(e) => setCancha(e.target.value)}
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor="precio">Precio por persona (opcional)</label>
+            <input
+              id="precio"
+              inputMode="numeric"
+              placeholder="Ej.: 8500"
+              maxLength={10}
+              value={precio}
+              onChange={(e) => setPrecio(e.target.value)}
             />
           </div>
         </div>
