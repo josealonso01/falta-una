@@ -15,6 +15,11 @@ INSERT INTO usuarias (id, nombre, email, password_hash, categoria, posicion) VAL
   (9,  'Juli S.',      'juli@prueba.com',       '-', '6ta', 'reves'),
   (10, 'Pau B.',       'pau@prueba.com',        '-', '5ta', 'drive');
 
+-- Fake WhatsApp numbers for two organizers (matches 1 and 3). Lu (match 2) has none,
+-- to see the screen without one.
+UPDATE usuarias SET telefono = '2490000002' WHERE id = 2;
+UPDATE usuarias SET telefono = '2490000007' WHERE id = 7;
+
 INSERT INTO clubes (id, nombre, direccion) VALUES
   (1, 'Club Pádel Norte',     'Av. Santamarina 1250, Tandil'),
   (2, 'Complejo La Movediza', 'Quintana 480, Tandil'),

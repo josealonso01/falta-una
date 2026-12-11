@@ -396,6 +396,40 @@ button:hover,
   background: #e9a8c0;
 }
 
+/* Organizer's WhatsApp in Detalle */
+.contacto {
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.contacto h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.contacto p {
+  margin: 0;
+  font-size: 13px;
+  color: #7a5c68;
+}
+.boton-whatsapp {
+  height: 48px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px #b83a6b;
+  color: #b83a6b;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.boton-whatsapp:hover {
+  background: #fbe4ec;
+}
+
 .nota {
   background: #fff;
   border-radius: 16px;

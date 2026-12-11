@@ -23,6 +23,9 @@ CREATE TABLE usuarias (
   posicion   TEXT NOT NULL
              CHECK (posicion IN ('drive', 'reves', 'indistinto')),
   ciudad     TEXT NOT NULL DEFAULT 'Tandil',
+  -- Optional WhatsApp: 10 digits, area code + number without 0 or 15 (2494123456).
+  -- Only logged-in players see it, through the match's "Contactar" button
+  telefono   TEXT CHECK (telefono ~ '^[0-9]{10}$'),
   creada_en  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

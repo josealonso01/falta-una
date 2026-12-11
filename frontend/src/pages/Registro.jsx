@@ -19,6 +19,7 @@ export default function Registro() {
 
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
+  const [telefono, setTelefono] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [categoria, setCategoria] = useState('');
   const [posicion, setPosicion] = useState('');
@@ -48,7 +49,7 @@ export default function Registro() {
       const res = await fetch('/api/registro', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre, email, contrasena, categoria, posicion }),
+        body: JSON.stringify({ nombre, email, contrasena, categoria, posicion, telefono }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -104,6 +105,24 @@ export default function Registro() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
+        </div>
+
+        <div className="campo">
+          <label htmlFor="telefono">WhatsApp (opcional)</label>
+          <input
+            id="telefono"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel-national"
+            placeholder="249 4123456"
+            maxLength={25}
+            value={telefono}
+            onChange={(e) => setTelefono(e.target.value)}
+          />
+          <p className="ayuda">
+            Con código de área, sin 0 ni 15. Solo lo ven las jugadoras con cuenta, para
+            escribirte por los partidos que organices.
+          </p>
         </div>
 
         <div className="campo">

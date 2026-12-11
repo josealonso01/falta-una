@@ -35,6 +35,8 @@ export default function Detalle() {
   const [enviando, setEnviando] = useState(false);
   const [errorAccion, setErrorAccion] = useState(null);
   const [avisoCompartir, setAvisoCompartir] = useState(null);
+  // The organizer's { nombre, telefono }: only for logged-in players (see the backend)
+  const [contacto, setContacto] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/${id}`)
@@ -52,6 +54,16 @@ export default function Detalle() {
       )
       .finally(() => setCargando(false));
   }, [id]);
+
+  // Ask for the organizer's WhatsApp only with a session. If it fails, we just don't
+  // show the section: the rest of the screen doesn't depend on it.
+  useEffect(() => {
+    if (!usuaria) return;
+    fetch(`${API}/${id}/contacto`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setContacto(data))
+      .catch(() => setContacto(null));
+  }, [id, usuaria]);
 
   const faltan = partido ? 4 - partido.jugadoras.length : 0;
   // "yo" is my spot in this match, or undefined if I'm not in it
@@ -285,6 +297,29 @@ export default function Detalle() {
               ))}
             </div>
           </section>
+
+          {/* Not for the organizer herself, nor if she didn't add a WhatsApp */}
+          {contacto?.telefono && !soyOrganizadora && !cancelado && (
+            <section className="contacto">
+              <div>
+                <h2>Organiza {contacto.nombre}</h2>
+                <p>¿Tenés alguna duda? Escribile antes de sumarte.</p>
+              </div>
+              <a
+                className="boton-whatsapp"
+                href={`https://wa.me/549${contacto.telefono}?text=${encodeURIComponent(
+                  `Hola! Te escribo por el partido de Falta una: ${partido.club}, ${formatearFechaCompartir(partido.fecha)}.`,
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z" />
+                </svg>
+                Escribile por WhatsApp
+              </a>
+            </section>
+          )}
 
           {partido.nota && (
             <section className="nota">

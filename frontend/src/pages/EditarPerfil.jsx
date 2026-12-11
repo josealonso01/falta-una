@@ -17,6 +17,7 @@ export default function EditarPerfil() {
   const [nombre, setNombre] = useState(usuaria.nombre);
   const [categoria, setCategoria] = useState(usuaria.categoria);
   const [posicion, setPosicion] = useState(usuaria.posicion);
+  const [telefono, setTelefono] = useState(usuaria.telefono ?? '');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
 
@@ -30,7 +31,7 @@ export default function EditarPerfil() {
       const res = await fetch('/api/yo', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre, categoria, posicion }),
+        body: JSON.stringify({ nombre, categoria, posicion, telefono }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -69,6 +70,24 @@ export default function EditarPerfil() {
             onChange={(e) => setNombre(e.target.value)}
             required
           />
+        </div>
+
+        <div className="campo">
+          <label htmlFor="telefono">WhatsApp (opcional)</label>
+          <input
+            id="telefono"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel-national"
+            placeholder="249 4123456"
+            maxLength={25}
+            value={telefono}
+            onChange={(e) => setTelefono(e.target.value)}
+          />
+          <p className="ayuda">
+            Con código de área, sin 0 ni 15. Solo lo ven las jugadoras con cuenta, para
+            escribirte por los partidos que organices.
+          </p>
         </div>
 
         <fieldset>

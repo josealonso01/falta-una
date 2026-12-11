@@ -46,8 +46,33 @@ function esContrasenaValida(contrasena) {
   return typeof contrasena === 'string' && contrasena.length >= 8 && contrasena.length <= 200;
 }
 
-// Name, category and position: used when signing up and when editing the profile.
-function validarDatosDeJugadora({ nombre, categoria, posicion }) {
+// The optional WhatsApp, as people type it ("249 412-3456", "+54 9 249 4123456",
+// "(0249) 4123456"...), turned into the 10 digits we save: area code + number, without
+// 0 or 15. With a "15" it has 12 digits: we ask her to remove it instead of guessing
+// where the area code ends (it can be 2, 3 or 4 digits). Returns { telefono }
+// (null if left empty) or { error }.
+const ERROR_TELEFONO =
+  'Escribí tu WhatsApp con código de área y sin 0 ni 15 (por ejemplo 249 4123456)';
+function normalizarTelefono(texto) {
+  if (texto == null || (typeof texto === 'string' && texto.trim() === '')) {
+    return { telefono: null };
+  }
+  // Only digits, spaces and + - ( ) . are allowed
+  if (typeof texto !== 'string' || !/^[0-9\s+\-().]+$/.test(texto)) {
+    return { error: ERROR_TELEFONO };
+  }
+  let digitos = texto.replace(/\D/g, '');
+  if (digitos.startsWith('549') && digitos.length === 13) digitos = digitos.slice(3);
+  else if (digitos.startsWith('54') && digitos.length === 12) digitos = digitos.slice(2);
+  if (digitos.startsWith('0')) digitos = digitos.slice(1);
+  if (digitos.length !== 10) {
+    return { error: ERROR_TELEFONO };
+  }
+  return { telefono: digitos };
+}
+
+// Name, category, position and WhatsApp: used when signing up and when editing the profile.
+function validarDatosDeJugadora({ nombre, categoria, posicion, telefono }) {
   if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 40) {
     return 'Escribí tu nombre (entre 2 y 40 letras)';
   }
@@ -56,6 +81,10 @@ function validarDatosDeJugadora({ nombre, categoria, posicion }) {
   }
   if (!POSICIONES.includes(posicion)) {
     return 'Elegí tu posición';
+  }
+  const { error } = normalizarTelefono(telefono);
+  if (error) {
+    return error;
   }
   return null;
 }
@@ -79,7 +108,7 @@ function validarRegistro(datos) {
 // What we send back about the logged-in player (never the password hash)
 async function datosDeUsuaria(id) {
   const { rows } = await pool.query(
-    'SELECT id, nombre, email, categoria, posicion FROM usuarias WHERE id = $1',
+    'SELECT id, nombre, email, categoria, posicion, telefono FROM usuarias WHERE id = $1',
     [id],
   );
   return rows[0];
@@ -96,10 +125,17 @@ app.post('/api/registro', limiteRegistro, async (req, res) => {
   let id;
   try {
     const { rows } = await pool.query(
-      `INSERT INTO usuarias (nombre, email, password_hash, categoria, posicion)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO usuarias (nombre, email, password_hash, categoria, posicion, telefono)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id`,
-      [datos.nombre.trim(), datos.email.trim().toLowerCase(), hash, datos.categoria, datos.posicion],
+      [
+        datos.nombre.trim(),
+        datos.email.trim().toLowerCase(),
+        hash,
+        datos.categoria,
+        datos.posicion,
+        normalizarTelefono(datos.telefono).telefono,
+      ],
     );
     id = rows[0].id;
   } catch (err) {
@@ -277,6 +313,26 @@ async function partidoDeLaRuta(req) {
   const [partido] = await buscarPartidos('p.id = $1', [id]);
   return partido;
 }
+
+// The organizer's WhatsApp. A separate route ON PURPOSE: the match itself is public
+// (shared links), but a phone number is only for logged-in players.
+// telefono is null if she didn't add one.
+app.get('/api/partidos/:id/contacto', async (req, res) => {
+  const id = leerId(req);
+  if (id === null) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  const { rows } = await pool.query(
+    `SELECT u.nombre, u.telefono
+       FROM partidos p JOIN usuarias u ON u.id = p.organizadora_id
+      WHERE p.id = $1`,
+    [id],
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ error: 'Partido no encontrado' });
+  }
+  res.json(rows[0]);
+});
 
 // ---------- Create a match ----------
 
@@ -731,8 +787,15 @@ app.put('/api/yo', async (req, res) => {
     return res.status(400).json({ error });
   }
   await pool.query(
-    'UPDATE usuarias SET nombre = $1, categoria = $2, posicion = $3 WHERE id = $4',
-    [datos.nombre.trim(), datos.categoria, datos.posicion, req.usuariaId],
+    // An empty telefono deletes it (it's optional)
+    'UPDATE usuarias SET nombre = $1, categoria = $2, posicion = $3, telefono = $4 WHERE id = $5',
+    [
+      datos.nombre.trim(),
+      datos.categoria,
+      datos.posicion,
+      normalizarTelefono(datos.telefono).telefono,
+      req.usuariaId,
+    ],
   );
   res.json(await datosDeUsuaria(req.usuariaId));
 });

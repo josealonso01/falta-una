@@ -19,6 +19,7 @@ export default function SesionProvider({ children }) {
             email: data.email,
             categoria: data.categoria,
             posicion: data.posicion,
+            telefono: data.telefono,
           },
         ),
       )
