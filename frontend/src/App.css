@@ -259,3 +259,189 @@ button:hover,
   font-weight: 700;
   color: #b83a6b;
 }
+
+/* ---------- Match detail ---------- */
+/* Leaves room at the bottom so the fixed action bar doesn't cover content */
+.app.con-acciones {
+  padding-bottom: 120px;
+}
+.detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.detalle-principal {
+  background: #fff;
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 4px 16px rgba(184, 58, 107, 0.06);
+}
+.detalle-principal .card-top {
+  margin-bottom: 0;
+  gap: 8px;
+}
+.h1-detalle {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+/* 2x2 grid: Día / Horario / Cancha / Por persona */
+.datos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dato {
+  background: #fff6f8;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dato span {
+  font-size: 12px;
+  color: #7a5c68;
+}
+.dato strong {
+  font-size: 15px;
+}
+.direccion {
+  margin: 0;
+  font-size: 13px;
+  color: #7a5c68;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.h2-seccion {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.acento {
+  color: #b83a6b;
+}
+.jugadoras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.jugadora {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jugadora div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.jugadora strong {
+  font-size: 14px;
+}
+.jugadora div span {
+  font-size: 12px;
+  color: #7a5c68;
+}
+.jugadora.libre {
+  background: transparent;
+  border: 2px dashed #d98aa9;
+  padding: 12px;
+}
+.jugadora.libre strong {
+  color: #b83a6b;
+}
+.mas {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fbe4ec;
+  color: #b83a6b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f4c9d8;
+  color: #5e1d3a;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar.destacada {
+  background: #e9a8c0;
+}
+
+.nota {
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px;
+}
+.nota h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.nota p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5a4250;
+}
+
+/* Fixed bottom bar with Compartir + Sumarme */
+.barra-acciones {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  border-top: 1px solid #f6d9e3;
+}
+.barra-acciones-contenido {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 14px 20px 22px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+}
+button.boton-compartir {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 14px;
+  background: #fbe4ec;
+  color: #8e2c55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button.boton-compartir:hover {
+  background: #f4c9d8;
+}
+button.boton-grande {
+  flex: 1;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+button:disabled,
+button:disabled:hover {
+  background: #e9a8c0;
+  cursor: not-allowed;
+}
