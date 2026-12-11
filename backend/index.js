@@ -1,5 +1,5 @@
 // First of all: the whole app in Tandil time (see zonaHoraria.js)
-import './zonaHoraria.js';
+import { ZONA_HORARIA } from './zonaHoraria.js';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -8,6 +8,12 @@ import { hashearContrasena, verificarContrasena } from './contrasenas.js';
 import { crearSesion, cerrarSesion, cerrarOtrasSesiones, requiereSesion } from './sesion.js';
 import { validarSets } from './resultados.js';
 import { limiteContrasena, limiteRegistro } from './limites.js';
+
+// "Now" in Tandil, written INSIDE each query. now() is the exact instant; AT TIME ZONE
+// turns it into Tandil's clock time, the same kind of value as partidos.fecha_hora.
+// We don't rely on the connection's time zone: Neon's shared (pooled) connections
+// can keep UTC, and then matches looked "started" 3 hours early.
+const AHORA_EN_TANDIL = `(now() AT TIME ZONE '${ZONA_HORARIA}')`;
 
 // NODE_ENV=production is set in Render's settings. On your computer it's not set.
 const PRODUCCION = process.env.NODE_ENV === 'production';
@@ -168,8 +174,8 @@ async function buscarPartidos(filtro, valores = []) {
        p.posicion_buscada AS "posicionBuscada",
        p.nota,
        p.lugares_reservados AS "lugaresReservados",
-       -- true once the start time has passed (LOCALTIMESTAMP = now, in Tandil time)
-       p.fecha_hora <= LOCALTIMESTAMP AS empezo,
+       -- true once the start time has passed (compared with "now" in Tandil time)
+       p.fecha_hora <= ${AHORA_EN_TANDIL} AS empezo,
        COALESCE(
          (SELECT json_agg(
                    json_build_object(
@@ -194,7 +200,8 @@ async function buscarPartidos(filtro, valores = []) {
                  'cargadoPorPareja', r.pareja_que_cargo,
                  'confirmado', r.confirmado,
                  'confirmadoPor', ucf.nombre,
-                 'seConfirmaSolo', to_char(r.se_confirma_solo_en, 'YYYY-MM-DD"T"HH24:MI')
+                 'seConfirmaSolo', to_char(r.se_confirma_solo_en AT TIME ZONE '${ZONA_HORARIA}',
+                                           'YYYY-MM-DD"T"HH24:MI')
                )
         FROM resultados_estado r
         JOIN usuarias uc ON uc.id = r.cargado_por
@@ -238,7 +245,7 @@ function armarPartido({ lugaresReservados, jugadoras, ...partido }) {
 // query fails, the error is caught automatically and answered with a 500.
 app.get('/api/partidos', async (req, res) => {
   const lista = await buscarPartidos(
-    "p.estado <> 'cancelado' AND p.fecha_hora > LOCALTIMESTAMP",
+    `p.estado <> 'cancelado' AND p.fecha_hora > ${AHORA_EN_TANDIL}`,
   );
   res.json(lista);
 });
@@ -399,7 +406,7 @@ app.post('/api/partidos/:id/inscripciones', async (req, res) => {
       `SELECT
          p.estado,
          p.lugares_reservados AS "lugaresReservados",
-         p.fecha_hora <= LOCALTIMESTAMP AS empezo,
+         p.fecha_hora <= ${AHORA_EN_TANDIL} AS empezo,
          (SELECT count(*) FROM inscripciones WHERE partido_id = p.id)::int AS inscriptas,
          EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $2) AS "yaEstoy"
@@ -647,11 +654,11 @@ app.get('/api/yo', async (req, res) => {
   const yo = await datosDeUsuaria(req.usuariaId);
 
   // Matches I'm in, not cancelled, that haven't started.
-  // LOCALTIMESTAMP is "now" in the database's local time (Tandil), the same way
-  // fecha_hora is stored. buscarPartidos already orders them soonest first.
+  // AHORA_EN_TANDIL is "now" in Tandil time, the same way fecha_hora is stored.
+  // buscarPartidos already orders them soonest first.
   const proximos = await buscarPartidos(
     `p.estado <> 'cancelado'
-     AND p.fecha_hora > LOCALTIMESTAMP
+     AND p.fecha_hora > ${AHORA_EN_TANDIL}
      AND EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $1)`,
     [req.usuariaId],
@@ -660,7 +667,7 @@ app.get('/api/yo', async (req, res) => {
   // Matches I played (full, not cancelled) that still have no result: to remind me
   const sinResultado = await buscarPartidos(
     `p.estado <> 'cancelado'
-     AND p.fecha_hora <= LOCALTIMESTAMP
+     AND p.fecha_hora <= ${AHORA_EN_TANDIL}
      AND NOT EXISTS (SELECT 1 FROM resultados WHERE partido_id = p.id)
      AND EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $1)`,
