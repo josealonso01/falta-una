@@ -1,5 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
 
+/* The page only scrolls up and down: nothing may push it sideways on a phone */
+html,
+body {
+  overflow-x: hidden;
+}
 body {
   margin: 0;
   background: #fff6f8;
@@ -141,6 +146,7 @@ button.filtro.activo {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 .card-top {
   align-items: flex-start;
@@ -169,8 +175,10 @@ h2 {
 
 .lugares {
   display: flex;
+  flex-wrap: wrap; /* on very narrow phones "Faltan 3" goes under the dots */
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .dot {
   width: 22px;
@@ -199,6 +207,7 @@ button,
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 button:hover,
 .card:hover .boton {
@@ -482,7 +491,7 @@ button:disabled:hover {
   background: #fff;
   padding: 0 14px;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px; /* under 16px, iPhone zooms in when you tap the field */
   color: #2b1a22;
   box-sizing: border-box;
   width: 100%;
