@@ -3,7 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { hashearContrasena, verificarContrasena } from './contrasenas.js';
-import { crearSesion, cerrarSesion, requiereSesion } from './sesion.js';
+import { crearSesion, cerrarSesion, cerrarOtrasSesiones, requiereSesion } from './sesion.js';
 import { validarSets } from './resultados.js';
 
 const app = express();
@@ -17,6 +17,17 @@ const POSICIONES = ['drive', 'reves', 'indistinto'];
 // ---------- Sign up, log in, log out (no session needed) ----------
 
 // Returns an error message (string) if something is wrong, or null if it's all valid.
+// A simple check: something@something.something. The real proof would be a
+// confirmation email, which we can add later.
+function esEmailValido(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+// The maximum avoids someone sending a giant text to make scrypt work forever
+function esContrasenaValida(contrasena) {
+  return typeof contrasena === 'string' && contrasena.length >= 8 && contrasena.length <= 200;
+}
+
 // Name, category and position: used when signing up and when editing the profile.
 function validarDatosDeJugadora({ nombre, categoria, posicion }) {
   if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 40) {
@@ -38,13 +49,10 @@ function validarRegistro(datos) {
   if (errorDatos) {
     return errorDatos;
   }
-  // A simple check: something@something.something. The real proof would be a
-  // confirmation email, which we can add later.
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+  if (!esEmailValido(email)) {
     return 'El email no es válido';
   }
-  // The maximum avoids someone sending a giant text to make scrypt work forever
-  if (typeof contrasena !== 'string' || contrasena.length < 8 || contrasena.length > 200) {
+  if (!esContrasenaValida(contrasena)) {
     return 'La contraseña tiene que tener al menos 8 caracteres';
   }
   return null;
@@ -705,6 +713,52 @@ app.put('/api/yo', async (req, res) => {
     [datos.nombre.trim(), datos.categoria, datos.posicion, req.usuariaId],
   );
   res.json(await datosDeUsuaria(req.usuariaId));
+});
+
+// ---------- Account: change email or password ----------
+// Both ask for the current password: having the session open (e.g. an unlocked
+// phone) shouldn't be enough to take over the account.
+async function contrasenaActualCorrecta(usuariaId, contrasena) {
+  if (typeof contrasena !== 'string' || contrasena.length > 200) return false;
+  const { rows } = await pool.query('SELECT password_hash FROM usuarias WHERE id = $1', [usuariaId]);
+  return verificarContrasena(contrasena, rows[0].password_hash);
+}
+
+app.put('/api/yo/email', async (req, res) => {
+  const { email, contrasenaActual } = req.body ?? {};
+  if (!esEmailValido(email)) {
+    return res.status(400).json({ error: 'El email no es válido' });
+  }
+  if (!(await contrasenaActualCorrecta(req.usuariaId, contrasenaActual))) {
+    return res.status(403).json({ error: 'La contraseña actual no es correcta' });
+  }
+  try {
+    await pool.query('UPDATE usuarias SET email = $1 WHERE id = $2', [
+      email.trim().toLowerCase(),
+      req.usuariaId,
+    ]);
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Ya hay una cuenta con ese email' });
+    }
+    throw err;
+  }
+  res.json(await datosDeUsuaria(req.usuariaId));
+});
+
+app.put('/api/yo/contrasena', async (req, res) => {
+  const { contrasenaActual, contrasenaNueva } = req.body ?? {};
+  if (!esContrasenaValida(contrasenaNueva)) {
+    return res.status(400).json({ error: 'La contraseña nueva tiene que tener al menos 8 caracteres' });
+  }
+  if (!(await contrasenaActualCorrecta(req.usuariaId, contrasenaActual))) {
+    return res.status(403).json({ error: 'La contraseña actual no es correcta' });
+  }
+  const hash = await hashearContrasena(contrasenaNueva);
+  await pool.query('UPDATE usuarias SET password_hash = $1 WHERE id = $2', [hash, req.usuariaId]);
+  // Other devices where she was logged in have to log in again with the new password
+  await cerrarOtrasSesiones(req, req.usuariaId);
+  res.status(204).end();
 });
 
 app.listen(3000, () =>

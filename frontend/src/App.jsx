@@ -7,6 +7,7 @@ import Login from './pages/Login.jsx';
 import Registro from './pages/Registro.jsx';
 import CargarResultado from './pages/CargarResultado.jsx';
 import EditarPerfil from './pages/EditarPerfil.jsx';
+import Cuenta from './pages/Cuenta.jsx';
 import RutaPrivada from './components/RutaPrivada.jsx';
 import './App.css';
 
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/crear" element={<Crear />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/perfil/editar" element={<EditarPerfil />} />
+        <Route path="/perfil/cuenta" element={<Cuenta />} />
       </Route>
 
       {/* Any other address goes to the start */}

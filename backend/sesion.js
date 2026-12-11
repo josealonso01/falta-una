@@ -53,6 +53,16 @@ export async function cerrarSesion(req, res) {
   res.clearCookie(NOMBRE_COOKIE, OPCIONES_COOKIE);
 }
 
+// Logs this player out everywhere EXCEPT the current device (used after a password change:
+// if someone else had her session open, it stops working).
+export async function cerrarOtrasSesiones(req, usuariaId) {
+  const token = req.cookies[NOMBRE_COOKIE] ?? '';
+  await pool.query(
+    'DELETE FROM sesiones WHERE usuaria_id = $1 AND token_hash <> $2',
+    [usuariaId, hashDelToken(token)],
+  );
+}
+
 // Middleware: runs before the protected routes.
 // If the session is valid it saves the player's id in req.usuariaId and lets the
 // request continue (next). If not, it answers 401 and the route never runs.
