@@ -3,7 +3,7 @@
   "private": true,
   "description": "Partidos de pádel entre mujeres, por categoría. Tandil.",
   "scripts": {
-    "build": "npm ci --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend --omit=dev",
+    "build": "npm ci --prefix frontend --include=dev && npm run build --prefix frontend && npm ci --prefix backend --omit=dev",
     "start": "node backend/index.js"
   },
   "engines": {
