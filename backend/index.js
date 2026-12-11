@@ -10,7 +10,8 @@ app.use(express.json());
 // estado: 'abierto' | 'cancelado'  ("completo" is derived: 4 players)
 // jugadoras[].id is the user's id. User 1 is the current user (see USUARIA_ACTUAL).
 // Until we have login (stage 8), every action is done by this fixed user.
-const USUARIA_ACTUAL = { id: 1, nombre: 'Josefina A.', posicion: 'drive' };
+const USUARIA_ACTUAL = { id: 1, nombre: 'Josefina A.', posicion: 'reves' };
+const CATEGORIA_ACTUAL = '6ta';
 
 // Placeholder friends created with a match get ids from here on (never clash with real users).
 let siguienteIdInvitada = 1000;
@@ -248,6 +249,32 @@ app.delete('/api/partidos/:id', (req, res) => {
 
   partido.estado = 'cancelado';
   res.json(conAnotadas(partido));
+});
+
+// ---------- Profile of the current user ----------
+app.get('/api/yo', (req, res) => {
+  const ahora = new Date();
+
+  // Real data: matches I'm in, not cancelled, not in the past, soonest first
+  const proximos = partidos
+    .filter((p) => p.estado !== 'cancelado')
+    .filter((p) => new Date(p.fecha) >= ahora)
+    .filter((p) => p.jugadoras.some((j) => j.id === USUARIA_ACTUAL.id))
+    .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+    .map(conAnotadas);
+
+  res.json({
+    ...USUARIA_ACTUAL,
+    categoria: CATEGORIA_ACTUAL,
+    // Test data until we store match results (last stages)
+    stats: { partidos: 24, ganados: 15, ranking: 3 },
+    ranking: [
+      { id: 2, nombre: 'Caro L.', puntos: 18 },
+      { id: 3, nombre: 'Mica P.', puntos: 16 },
+      { id: USUARIA_ACTUAL.id, nombre: USUARIA_ACTUAL.nombre, puntos: 15 },
+    ],
+    proximos,
+  });
 });
 
 app.listen(3000, () =>

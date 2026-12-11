@@ -65,6 +65,7 @@ Mobile-first (pensado para celular, ancho máx ~420px en desktop), estética ros
 | Texto principal | `#2B1A22` |
 | Texto secundario | `#7A5C68` (no usar grises más claros para texto: contraste) |
 | Puntito lleno / vacío | `#E9A8C0` / borde punteado `#D98AA9` |
+| Estado "Completo" fondo / texto | `#E3F2EA` / `#2F6B4F` |
 
 - Tipografía: **Plus Jakarta Sans** (400, 600, 700, 800)
 - Bordes redondeados: tarjetas 16–18px, botones 12–14px, chips 999px

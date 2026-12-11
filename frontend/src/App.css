@@ -614,3 +614,150 @@ button.boton-grande.secundario:disabled {
   padding: 12px 14px;
   margin: 0 0 16px;
 }
+
+/* ---------- Profile ---------- */
+.perfil {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.perfil-cabecera {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.perfil-cabecera .h1-detalle {
+  margin-top: 6px;
+}
+/* Big avatar with a white + pink double ring */
+.avatar.grande {
+  width: 88px;
+  height: 88px;
+  font-size: 30px;
+  font-weight: 800;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 6px #e9a8c0;
+}
+.perfil-chips {
+  display: flex;
+  gap: 8px;
+}
+.chip.neutro {
+  background: #fff;
+  color: #7a5c68;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #f1cfdc;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.stat {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.stat strong {
+  font-size: 22px;
+  font-weight: 800;
+}
+.stat span {
+  font-size: 12px;
+  color: #7a5c68;
+}
+
+.proximos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.proximo {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.proximo:hover {
+  box-shadow: 0 4px 16px rgba(184, 58, 107, 0.12);
+}
+.proximo div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proximo strong {
+  font-size: 15px;
+}
+.proximo div span {
+  font-size: 13px;
+  color: #7a5c68;
+}
+.estado {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fbe4ec;
+  color: #8e2c55;
+}
+.estado.completo {
+  background: #e3f2ea;
+  color: #2f6b4f;
+}
+.link {
+  color: #b83a6b;
+  font-weight: 700;
+}
+.link:hover {
+  color: #8e2c55;
+}
+
+.ranking {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ranking li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #f8e3ea;
+}
+.ranking li:last-child {
+  border-bottom: none;
+}
+.ranking li.vos {
+  background: #fff6f8;
+}
+.ranking .puesto {
+  width: 20px;
+  font-weight: 800;
+  color: #b83a6b;
+}
+.ranking .nombre {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ranking li.vos .nombre {
+  font-weight: 700;
+}
+.ranking .puntos {
+  font-size: 13px;
+  color: #7a5c68;
+}

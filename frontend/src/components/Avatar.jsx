@@ -8,9 +8,13 @@ function iniciales(nombre) {
     .join('');
 }
 
-export default function Avatar({ nombre, destacada = false }) {
+export default function Avatar({ nombre, destacada = false, grande = false }) {
+  let clases = 'avatar';
+  if (destacada) clases += ' destacada';
+  if (grande) clases += ' grande';
+
   return (
-    <span className={destacada ? 'avatar destacada' : 'avatar'} aria-hidden="true">
+    <span className={clases} aria-hidden="true">
       {iniciales(nombre)}
     </span>
   );

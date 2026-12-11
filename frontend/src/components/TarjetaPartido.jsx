@@ -1,14 +1,5 @@
 import { Link } from 'react-router-dom';
-
-function formatearFecha(f) {
-  return new Date(f).toLocaleString('es-AR', {
-    weekday: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-}
+import { formatearCuando } from '../fechas.js';
 
 export default function TarjetaPartido({ partido }) {
   const faltan = 4 - partido.anotadas;
@@ -23,7 +14,7 @@ export default function TarjetaPartido({ partido }) {
               <rect x="3" y="5" width="18" height="16" rx="2" />
               <path d="M16 3v4M8 3v4M3 11h18" />
             </svg>
-            {formatearFecha(partido.fecha)}
+            {formatearCuando(partido.fecha)}
           </p>
         </div>
         <span className="chip">{partido.categoria}</span>

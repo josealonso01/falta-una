@@ -2,34 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { USUARIA_ACTUAL_ID } from '../usuariaActual.js';
+import { formatearDia, formatearHora } from '../fechas.js';
 
 const API = 'http://localhost:3000/api/partidos';
 
 const POSICIONES = { drive: 'Drive', reves: 'Revés', indistinto: 'Indistinto' };
-
-// "Hoy, vie 11" / "Mañana, sáb 12" / "Dom 14"
-function formatearDia(fechaIso) {
-  const fecha = new Date(fechaIso);
-  const hoy = new Date();
-  const manana = new Date();
-  manana.setDate(hoy.getDate() + 1);
-
-  const texto = fecha
-    .toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' })
-    .replace(',', '');
-
-  if (fecha.toDateString() === hoy.toDateString()) return `Hoy, ${texto}`;
-  if (fecha.toDateString() === manana.toDateString()) return `Mañana, ${texto}`;
-  return texto[0].toUpperCase() + texto.slice(1);
-}
-
-function formatearHora(fechaIso) {
-  return new Date(fechaIso).toLocaleTimeString('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-}
 
 function formatearPrecio(precio) {
   if (precio == null) return 'A confirmar';
