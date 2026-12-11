@@ -15,20 +15,30 @@ const partidos = [
   },
   {
     id: 2,
-    club: 'Pádel del Centro',
-    fecha: '2026-12-13T10:00',
+    club: 'Complejo La Movediza',
+    fecha: '2026-12-12T18:00',
     categoria: '7ma',
     anotadas: 2,
+  },
+  {
+    id: 3,
+    club: 'Pádel del Centro',
+    fecha: '2026-12-13T10:00',
+    categoria: '6ta',
+    anotadas: 3,
+  },
+  {
+    id: 4,
+    club: 'Club Pádel Norte',
+    fecha: '2026-12-14T17:00',
+    categoria: '5ta',
+    anotadas: 1,
   },
 ];
 
 app.get('/api/partidos', (req, res) => {
   res.json(partidos);
 });
-
-app.listen(3000, () =>
-  console.log('Servidor en http://localhost:3000'),
-);
 
 app.get('/api/partidos/:id', (req, res) => {
   const id = Number(req.params.id);
@@ -40,3 +50,7 @@ app.get('/api/partidos/:id', (req, res) => {
 
   res.json(partido);
 });
+
+app.listen(3000, () =>
+  console.log('Servidor en http://localhost:3000'),
+);

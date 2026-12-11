@@ -10,10 +10,17 @@ function formatearFecha(f) {
   });
 }
 
+const CATEGORIAS = ['Todas', '8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
+
 export default function App() {
   const [partidos, setPartidos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const [categoria, setCategoria] = useState('Todas');
+
+  const partidosFiltrados = partidos.filter(
+    (p) => categoria === 'Todas' || p.categoria === categoria,
+  );
 
   useEffect(() => {
     fetch('http://localhost:3000/api/partidos')
@@ -33,11 +40,31 @@ export default function App() {
         <p className="subtitulo">Partidos que buscan jugadora</p>
       </header>
 
+      <div className="filtros">
+        {CATEGORIAS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={c === categoria ? 'filtro activo' : 'filtro'}
+            aria-pressed={c === categoria}
+            onClick={() => setCategoria(c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
       {cargando && <p>Cargando...</p>}
       {error && <p style={{ color: '#B83A6B' }}>{error}</p>}
 
+      {!cargando && !error && partidosFiltrados.length === 0 && (
+        <p className="vacio">
+          No hay partidos en esta categoría todavía. ¡Creá uno!
+        </p>
+      )}
+
       <div className="lista">
-        {partidos.map((p) => {
+        {partidosFiltrados.map((p) => {
           const faltan = 4 - p.anotadas;
           return (
             <article key={p.id} className="card">

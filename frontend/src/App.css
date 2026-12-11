@@ -29,6 +29,40 @@ h1 span {
   margin: 8px 0 16px;
 }
 
+.filtros {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 16px;
+}
+button.filtro {
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #fff;
+  color: #7a5c68;
+  box-shadow: inset 0 0 0 1px #f1cfdc;
+}
+button.filtro:hover {
+  background: #fbe4ec;
+}
+button.filtro.activo {
+  background: #b83a6b;
+  color: #fff;
+  box-shadow: none;
+}
+.vacio {
+  margin: 24px 0;
+  text-align: center;
+  color: #7a5c68;
+  font-size: 14px;
+}
+
 .lista {
   display: flex;
   flex-direction: column;
