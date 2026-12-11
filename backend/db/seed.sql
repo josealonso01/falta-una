@@ -1,17 +1,19 @@
 -- Test data: the same 4 matches the app had in memory.
 -- Dates are relative to today (CURRENT_DATE), so the test matches never end up in the past.
 
-INSERT INTO usuarias (id, nombre, categoria, posicion) VALUES
-  (1,  'Josefina A.', '6ta', 'reves'),  -- the fixed "current user" until login exists
-  (2,  'Caro L.',     '6ta', 'drive'),
-  (3,  'Mica P.',     '6ta', 'reves'),
-  (4,  'Sofi R.',     '6ta', 'drive'),
-  (5,  'Lu M.',       '7ma', 'reves'),
-  (6,  'Agus T.',     '7ma', 'drive'),
-  (7,  'Vale G.',     '6ta', 'reves'),
-  (8,  'Flor D.',     '6ta', 'drive'),
-  (9,  'Juli S.',     '6ta', 'reves'),
-  (10, 'Pau B.',      '5ta', 'drive');
+-- password_hash '-' is a placeholder that never matches any password:
+-- db/reset.js replaces it with the real hash of the test password "prueba123".
+INSERT INTO usuarias (id, nombre, email, password_hash, categoria, posicion) VALUES
+  (1,  'Josefina A.',  'josefina@prueba.com',   '-', '6ta', 'reves'),  -- the test account you log in with
+  (2,  'Caro L.',      'caro@prueba.com',       '-', '6ta', 'drive'),
+  (3,  'Mica P.',      'mica@prueba.com',       '-', '6ta', 'reves'),
+  (4,  'Sofi R.',      'sofi@prueba.com',       '-', '6ta', 'drive'),
+  (5,  'Lu M.',        'lu@prueba.com',         '-', '7ma', 'reves'),
+  (6,  'Agus T.',      'agus@prueba.com',       '-', '7ma', 'drive'),
+  (7,  'Vale G.',      'vale@prueba.com',       '-', '6ta', 'reves'),
+  (8,  'Flor D.',      'flor@prueba.com',       '-', '6ta', 'drive'),
+  (9,  'Juli S.',      'juli@prueba.com',       '-', '6ta', 'reves'),
+  (10, 'Pau B.',       'pau@prueba.com',        '-', '5ta', 'drive');
 
 INSERT INTO clubes (id, nombre, direccion) VALUES
   (1, 'Club Pádel Norte',     'Av. Santamarina 1250, Tandil'),

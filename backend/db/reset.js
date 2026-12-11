@@ -2,8 +2,12 @@
 // Usage: npm run db:reset
 import { readFile } from 'node:fs/promises';
 import { pool } from '../db.js';
+import { hashearContrasena } from '../contrasenas.js';
 
 const carpeta = new URL('.', import.meta.url);
+
+// All test players share this password (only for local testing)
+const CONTRASENA_DE_PRUEBA = 'prueba123';
 
 try {
   const schema = await readFile(new URL('schema.sql', carpeta), 'utf8');
@@ -11,6 +15,14 @@ try {
 
   await pool.query(schema);
   await pool.query(seed);
+
+  // SQL can't compute scrypt, so seed.sql leaves a placeholder and we fill it here.
+  // One hash per player: each one gets its own random salt.
+  const { rows: usuarias } = await pool.query('SELECT id FROM usuarias');
+  for (const { id } of usuarias) {
+    const hash = await hashearContrasena(CONTRASENA_DE_PRUEBA);
+    await pool.query('UPDATE usuarias SET password_hash = $1 WHERE id = $2', [hash, id]);
+  }
 
   const { rows } = await pool.query(`
     SELECT

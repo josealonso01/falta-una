@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
-import { USUARIA_ACTUAL_ID } from '../usuariaActual.js';
+import { useSesion } from '../sesion.js';
 import { formatearDia, formatearHora } from '../fechas.js';
 
-const API = 'http://localhost:3000/api/partidos';
+const API = '/api/partidos';
 
 const POSICIONES = { drive: 'Drive', reves: 'Revés', indistinto: 'Indistinto' };
 
@@ -24,6 +24,7 @@ function textoLugarLibre(posicionBuscada) {
 
 export default function Detalle() {
   const { id } = useParams();
+  const { usuaria } = useSesion();
   const navigate = useNavigate();
   const [partido, setPartido] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -50,7 +51,7 @@ export default function Detalle() {
 
   const faltan = partido ? 4 - partido.jugadoras.length : 0;
   // "yo" is my spot in this match, or undefined if I'm not in it
-  const yo = partido?.jugadoras.find((j) => j.id === USUARIA_ACTUAL_ID);
+  const yo = partido?.jugadoras.find((j) => j.id === usuaria.id);
   const soyOrganizadora = yo?.organiza === true;
   const cancelado = partido?.estado === 'cancelado';
 
@@ -169,10 +170,10 @@ export default function Detalle() {
             </h2>
             <div className="jugadoras">
               {partido.jugadoras.map((j) => (
-                <div key={j.id} className={j.id === USUARIA_ACTUAL_ID ? 'jugadora vos' : 'jugadora'}>
+                <div key={j.id} className={j.id === usuaria.id ? 'jugadora vos' : 'jugadora'}>
                   <Avatar nombre={j.nombre} destacada={j.organiza} />
                   <div>
-                    <strong>{j.id === USUARIA_ACTUAL_ID ? 'Vos' : j.nombre}</strong>
+                    <strong>{j.id === usuaria.id ? 'Vos' : j.nombre}</strong>
                     <span>
                       {POSICIONES[j.posicion]}
                       {j.organiza && ' · organiza'}

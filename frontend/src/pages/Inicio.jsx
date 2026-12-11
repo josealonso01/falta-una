@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TarjetaPartido from '../components/TarjetaPartido.jsx';
 import BarraInferior from '../components/BarraInferior.jsx';
+import { iniciales } from '../iniciales.js';
+import { useSesion } from '../sesion.js';
 
 const CATEGORIAS = ['Todas', '8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
 
 export default function Inicio() {
+  const { usuaria } = useSesion();
   const [partidos, setPartidos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -16,10 +19,14 @@ export default function Inicio() {
   );
 
   useEffect(() => {
-    fetch('http://localhost:3000/api/partidos')
-      .then((res) => res.json())
+    fetch('/api/partidos')
+      .then((res) => {
+        // e.g. 401 if the session expired: without this, {error} would reach .filter() and break
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
       .then((data) => setPartidos(data))
-      .catch(() => setError('No se pudo conectar con el servidor'))
+      .catch(() => setError('No se pudieron cargar los partidos'))
       .finally(() => setCargando(false));
   }, []);
 
@@ -33,7 +40,7 @@ export default function Inicio() {
           </h1>
         </div>
         <Link to="/perfil" className="avatar-chico" aria-label="Mi perfil">
-          JA
+          {iniciales(usuaria.nombre)}
         </Link>
       </header>
       <p className="subtitulo">Partidos que buscan jugadora</p>

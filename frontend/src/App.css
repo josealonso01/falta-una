@@ -761,3 +761,52 @@ button.boton-grande.secundario:disabled {
   font-size: 13px;
   color: #7a5c68;
 }
+
+/* ---------- Login and sign-up ---------- */
+.app.acceso {
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+.acceso-marca {
+  text-align: center;
+  margin-bottom: 28px;
+}
+.acceso-marca h1 {
+  font-size: 34px;
+}
+.acceso-marca .subtitulo {
+  margin: 8px 0 0;
+}
+.acceso .boton-grande {
+  flex: none;
+  width: 100%;
+  margin-top: 4px;
+}
+.acceso-pie {
+  text-align: center;
+  font-size: 14px;
+  color: #7a5c68;
+  margin: 24px 0 0;
+}
+/* The acceso-pie link needs 44px of touch area without changing how the text looks */
+.acceso-pie .link {
+  display: inline-block;
+  padding: 12px 4px;
+}
+.aviso-comunidad {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fbe4ec;
+  color: #8e2c55;
+  font-size: 14px;
+}
+.ayuda {
+  font-size: 12px;
+  color: #7a5c68;
+}
+button.boton-grande.cerrar-sesion {
+  flex: none;
+  width: 100%;
+  margin-top: 28px;
+}

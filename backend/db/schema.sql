@@ -2,18 +2,31 @@
 -- Running this file DELETES all tables and creates them again, empty.
 -- Use it through `npm run db:reset` (which also loads the test data).
 
-DROP TABLE IF EXISTS inscripciones, partidos, clubes, usuarias CASCADE;
+DROP TABLE IF EXISTS sesiones, inscripciones, partidos, clubes, usuarias CASCADE;
 
 CREATE TABLE usuarias (
-  id         SERIAL PRIMARY KEY,
-  nombre     TEXT NOT NULL,
+  id             SERIAL PRIMARY KEY,
+  nombre         TEXT NOT NULL,
+  -- Always saved in lowercase, so "Josefina@Mail.com" and "josefina@mail.com" are the same account
+  email          TEXT NOT NULL UNIQUE CHECK (email = lower(email)),
+  -- Never the password itself: 'scrypt$salt$hash' (see backend/contrasenas.js)
+  password_hash  TEXT NOT NULL,
   categoria  TEXT NOT NULL
              CHECK (categoria IN ('8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra')),
   posicion   TEXT NOT NULL
              CHECK (posicion IN ('drive', 'reves', 'indistinto')),
   ciudad     TEXT NOT NULL DEFAULT 'Tandil',
   creada_en  TIMESTAMPTZ NOT NULL DEFAULT now()
-  -- email and password_hash get added in stage 8 (login)
+);
+
+-- Logged-in sessions. On login the browser gets a random code in a cookie;
+-- here we keep only its hash (SHA-256), so whoever reads this table can't
+-- use the codes to log in as someone else. Logout = delete the row.
+CREATE TABLE sesiones (
+  token_hash  TEXT PRIMARY KEY,
+  usuaria_id  INTEGER NOT NULL REFERENCES usuarias (id) ON DELETE CASCADE,
+  creada_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expira_en   TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE clubes (

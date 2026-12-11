@@ -41,7 +41,7 @@ export default function Crear() {
 
     setEnviando(true);
     try {
-      const res = await fetch('http://localhost:3000/api/partidos', {
+      const res = await fetch('/api/partidos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

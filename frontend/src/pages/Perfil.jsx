@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import BarraInferior from '../components/BarraInferior.jsx';
-import { USUARIA_ACTUAL_ID } from '../usuariaActual.js';
+import { useSesion } from '../sesion.js';
 import { formatearCuando } from '../fechas.js';
 
 const POSICIONES = { drive: 'Drive', reves: 'Revés', indistinto: 'Indistinto' };
@@ -16,17 +16,28 @@ function EstadoPartido({ anotadas }) {
 }
 
 export default function Perfil() {
+  const { usuaria, salir } = useSesion();
+  const navigate = useNavigate();
   const [perfil, setPerfil] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetch('http://localhost:3000/api/yo')
-      .then((res) => res.json())
+    fetch('/api/yo')
+      .then((res) => {
+        // e.g. 401 if the session expired: we don't try to show {error} as a profile
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
       .then((data) => setPerfil(data))
-      .catch(() => setError('No se pudo conectar con el servidor'))
+      .catch(() => setError('No se pudo cargar tu perfil'))
       .finally(() => setCargando(false));
   }, []);
+
+  async function cerrarSesion() {
+    await salir();
+    navigate('/login', { replace: true });
+  }
 
   return (
     <main className="app con-barra">
@@ -87,7 +98,7 @@ export default function Perfil() {
             <h2 className="h2-seccion">Ranking entre amigas · {perfil.categoria}</h2>
             <ol className="ranking">
               {perfil.ranking.map((r, i) => {
-                const soyYo = r.id === USUARIA_ACTUAL_ID;
+                const soyYo = r.id === usuaria.id;
                 return (
                   <li key={r.id} className={soyYo ? 'vos' : ''}>
                     <span className="puesto">{i + 1}</span>
@@ -98,6 +109,14 @@ export default function Perfil() {
               })}
             </ol>
           </section>
+
+          <button
+            type="button"
+            className="boton-grande secundario cerrar-sesion"
+            onClick={cerrarSesion}
+          >
+            Cerrar sesión
+          </button>
         </div>
       )}
 

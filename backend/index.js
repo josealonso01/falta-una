@@ -1,14 +1,120 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
+import { hashearContrasena, verificarContrasena } from './contrasenas.js';
+import { crearSesion, cerrarSesion, requiereSesion } from './sesion.js';
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(cookieParser()); // reads the request's cookies into req.cookies
 
-// Until we have login (stage 8), every action is done by this fixed user:
-// Josefina A. (row 1 of the "usuarias" table). Same value as frontend/src/usuariaActual.js.
-const USUARIA_ACTUAL_ID = 1;
+const CATEGORIAS = ['8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
+const POSICIONES = ['drive', 'reves', 'indistinto'];
+
+// ---------- Sign up, log in, log out (no session needed) ----------
+
+// Returns an error message (string) if something is wrong, or null if it's all valid.
+function validarRegistro(datos) {
+  const { nombre, email, contrasena, categoria, posicion } = datos;
+
+  if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 40) {
+    return 'Escribí tu nombre (entre 2 y 40 letras)';
+  }
+  // A simple check: something@something.something. The real proof would be a
+  // confirmation email, which we can add later.
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return 'El email no es válido';
+  }
+  // The maximum avoids someone sending a giant text to make scrypt work forever
+  if (typeof contrasena !== 'string' || contrasena.length < 8 || contrasena.length > 200) {
+    return 'La contraseña tiene que tener al menos 8 caracteres';
+  }
+  if (!CATEGORIAS.includes(categoria)) {
+    return 'Elegí tu categoría';
+  }
+  if (!POSICIONES.includes(posicion)) {
+    return 'Elegí tu posición';
+  }
+  return null;
+}
+
+// What we send back about the logged-in player (never the password hash)
+async function datosDeUsuaria(id) {
+  const { rows } = await pool.query(
+    'SELECT id, nombre, email, categoria, posicion FROM usuarias WHERE id = $1',
+    [id],
+  );
+  return rows[0];
+}
+
+app.post('/api/registro', async (req, res) => {
+  const datos = req.body ?? {};
+  const error = validarRegistro(datos);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const hash = await hashearContrasena(datos.contrasena);
+  let id;
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO usuarias (nombre, email, password_hash, categoria, posicion)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [datos.nombre.trim(), datos.email.trim().toLowerCase(), hash, datos.categoria, datos.posicion],
+    );
+    id = rows[0].id;
+  } catch (err) {
+    // 23505 = PostgreSQL's code for "this value already exists" (the UNIQUE on email)
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Ya hay una cuenta con ese email' });
+    }
+    throw err;
+  }
+
+  // Signing up also logs you in
+  await crearSesion(res, id);
+  res.status(201).json(await datosDeUsuaria(id));
+});
+
+// A hash of a password nobody uses. When the email doesn't exist we still check
+// against it, so the answer takes the same time in both cases: otherwise someone
+// could find out which emails have an account by measuring how long we take.
+const HASH_FALSO = await hashearContrasena('no-es-la-contrasena-de-nadie');
+
+app.post('/api/login', async (req, res) => {
+  const { email, contrasena } = req.body ?? {};
+  if (typeof email !== 'string' || typeof contrasena !== 'string' || contrasena.length > 200) {
+    return res.status(400).json({ error: 'Completá tu email y contraseña' });
+  }
+
+  const { rows } = await pool.query(
+    'SELECT id, password_hash FROM usuarias WHERE email = $1',
+    [email.trim().toLowerCase()],
+  );
+  const usuaria = rows[0];
+  const ok = await verificarContrasena(contrasena, usuaria?.password_hash ?? HASH_FALSO);
+
+  // Same message whether the email or the password is wrong, for the same reason
+  if (!usuaria || !ok) {
+    return res.status(401).json({ error: 'Email o contraseña incorrectos' });
+  }
+
+  await crearSesion(res, usuaria.id);
+  res.json(await datosDeUsuaria(usuaria.id));
+});
+
+app.post('/api/logout', async (req, res) => {
+  await cerrarSesion(req, res);
+  res.status(204).end(); // 204 = "done, nothing to send back"
+});
+
+// ---------- From here on, every /api route needs a session ----------
+// Express runs middlewares in order: requests to the routes above never get here.
+// For the ones below, requiereSesion checks the cookie and sets req.usuariaId.
+app.use('/api', requiereSesion);
 
 // ---------- Reading matches from PostgreSQL ----------
 
@@ -103,8 +209,6 @@ app.get('/api/partidos/:id', async (req, res) => {
 });
 
 // ---------- Create a match ----------
-const CATEGORIAS = ['8va', '7ma', '6ta', '5ta', '4ta', '3ra', '2da', '1ra'];
-const POSICIONES = ['drive', 'reves', 'indistinto'];
 
 // Returns an error message (string) if something is wrong, or null if it's all valid.
 function validarPartido(datos) {
@@ -187,7 +291,7 @@ app.post('/api/partidos', async (req, res) => {
        RETURNING id`,
       [
         club.rows[0].id,
-        USUARIA_ACTUAL_ID,
+        req.usuariaId,
         `${datos.fecha} ${datos.hora}`,
         sumarMinutos(datos.hora, 90),
         datos.categoria,
@@ -201,7 +305,7 @@ app.post('/api/partidos', async (req, res) => {
     // The organizer is also a player of her own match
     await cliente.query(
       'INSERT INTO inscripciones (partido_id, usuaria_id) VALUES ($1, $2)',
-      [partidoId, USUARIA_ACTUAL_ID],
+      [partidoId, req.usuariaId],
     );
 
     await cliente.query('COMMIT');
@@ -243,7 +347,7 @@ app.post('/api/partidos/:id/inscripciones', async (req, res) => {
        FROM partidos p
        WHERE p.id = $1
        FOR UPDATE`,
-      [id, USUARIA_ACTUAL_ID],
+      [id, req.usuariaId],
     );
     const p = rows[0];
 
@@ -264,7 +368,7 @@ app.post('/api/partidos/:id/inscripciones', async (req, res) => {
 
     await cliente.query(
       'INSERT INTO inscripciones (partido_id, usuaria_id) VALUES ($1, $2)',
-      [id, USUARIA_ACTUAL_ID],
+      [id, req.usuariaId],
     );
     await cliente.query('COMMIT');
   } catch (err) {
@@ -285,7 +389,7 @@ app.delete('/api/partidos/:id/inscripciones', async (req, res) => {
   if (!partido) {
     return res.status(404).json({ error: 'Partido no encontrado' });
   }
-  const yo = partido.jugadoras.find((j) => j.id === USUARIA_ACTUAL_ID);
+  const yo = partido.jugadoras.find((j) => j.id === req.usuariaId);
   if (!yo) {
     return res.status(400).json({ error: 'No estás anotada en este partido' });
   }
@@ -297,7 +401,7 @@ app.delete('/api/partidos/:id/inscripciones', async (req, res) => {
 
   await pool.query(
     'DELETE FROM inscripciones WHERE partido_id = $1 AND usuaria_id = $2',
-    [partido.id, USUARIA_ACTUAL_ID],
+    [partido.id, req.usuariaId],
   );
   res.json(await partidoDeLaRuta(req));
 });
@@ -310,7 +414,7 @@ app.delete('/api/partidos/:id', async (req, res) => {
     return res.status(404).json({ error: 'Partido no encontrado' });
   }
   const organizadora = partido.jugadoras.find((j) => j.organiza);
-  if (organizadora?.id !== USUARIA_ACTUAL_ID) {
+  if (organizadora?.id !== req.usuariaId) {
     return res
       .status(403)
       .json({ error: 'Solo la organizadora puede cancelar el partido' });
@@ -322,14 +426,10 @@ app.delete('/api/partidos/:id', async (req, res) => {
   res.json(await partidoDeLaRuta(req));
 });
 
-// ---------- Profile of the current user ----------
+// ---------- Profile of the logged-in player ----------
+// The frontend also calls it when it opens, to know who is logged in (or get 401).
 app.get('/api/yo', async (req, res) => {
-  // Name, category and position now come from the "usuarias" table
-  const { rows } = await pool.query(
-    'SELECT id, nombre, categoria, posicion FROM usuarias WHERE id = $1',
-    [USUARIA_ACTUAL_ID],
-  );
-  const yo = rows[0];
+  const yo = await datosDeUsuaria(req.usuariaId);
 
   // Real data: matches I'm in, not cancelled, not in the past.
   // LOCALTIMESTAMP is "now" in the database's local time (Tandil), the same way
@@ -339,7 +439,7 @@ app.get('/api/yo', async (req, res) => {
      AND p.fecha_hora >= LOCALTIMESTAMP
      AND EXISTS (SELECT 1 FROM inscripciones
                  WHERE partido_id = p.id AND usuaria_id = $1)`,
-    [USUARIA_ACTUAL_ID],
+    [req.usuariaId],
   );
 
   res.json({
